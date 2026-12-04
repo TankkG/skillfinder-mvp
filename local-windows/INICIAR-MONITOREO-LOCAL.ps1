@@ -79,7 +79,7 @@ if (-not $prometheusTargetUp) {
 }
 
 if (Test-Port 9090) { throw 'El puerto 9090 ya esta ocupado. Cierra el proceso que lo usa antes de iniciar Prometheus.' }
-if (Test-Port 3001) { throw 'El puerto 3001 ya esta ocupado. Cierra el proceso que lo usa antes de iniciar Grafana.' }
+if (Test-Port 3002) { throw 'El puerto 3002 ya esta ocupado. Cierra el proceso que lo usa antes de iniciar la instancia de Grafana del panel admin.' }
 
 [Net.ServicePointManager]::SecurityProtocol = [Net.SecurityProtocolType]::Tls12
 Ensure-Download `
@@ -114,8 +114,10 @@ $GrafanaExe = $GrafanaExeItem.FullName
 $GrafanaHome = Split-Path $GrafanaExeItem.Directory.FullName -Parent
 
 $PromDataDir = Join-Path $LocalDataDir 'prometheus'
-$GrafanaDataDir = Join-Path $LocalDataDir 'grafana'
-$ProvisioningDir = Join-Path $LocalDataDir 'grafana-provisioning'
+$GrafanaDataDir = Join-Path $LocalDataDir 'grafana-admin\data'
+$GrafanaLogsDir = Join-Path $LocalDataDir 'grafana-admin\logs'
+$GrafanaPluginsDir = Join-Path $LocalDataDir 'grafana-admin\plugins'
+$ProvisioningDir = Join-Path $LocalDataDir 'grafana-admin-provisioning'
 $DashboardDir = (Resolve-Path (Join-Path $ProjectRoot 'infra\grafana\dashboards')).Path.Replace('\', '/')
 $AlertRulesPath = (Resolve-Path (Join-Path $ProjectRoot 'infra\prometheus\alerts.yml')).Path.Replace('\', '/')
 $PromConfig = Join-Path $LocalDataDir 'prometheus-local.yml'
@@ -141,7 +143,7 @@ Set-Content -Path $PromConfig -Value $PromConfigContent -Encoding UTF8
 
 $DatasourceDir = Join-Path $ProvisioningDir 'datasources'
 $DashboardsProvisioningDir = Join-Path $ProvisioningDir 'dashboards'
-New-Item -ItemType Directory -Force -Path $DatasourceDir, $DashboardsProvisioningDir, $PromDataDir, $GrafanaDataDir | Out-Null
+New-Item -ItemType Directory -Force -Path $DatasourceDir, $DashboardsProvisioningDir, $PromDataDir, $GrafanaDataDir, $GrafanaLogsDir, $GrafanaPluginsDir | Out-Null
 $DatasourceConfig = @'
 apiVersion: 1
 datasources:
@@ -184,8 +186,8 @@ if (-not (Wait-Http 'http://127.0.0.1:9090/-/ready' 'Prometheus' 30)) {
 
 Write-Info 'Iniciando Grafana (instancia dedicada para el panel admin)...'
 $env:GF_PATHS_DATA = $GrafanaDataDir
-$env:GF_PATHS_LOGS = Join-Path $LocalDataDir 'grafana-logs'
-$env:GF_PATHS_PLUGINS = Join-Path $LocalDataDir 'grafana-plugins'
+$env:GF_PATHS_LOGS = $GrafanaLogsDir
+$env:GF_PATHS_PLUGINS = $GrafanaPluginsDir
 $env:GF_PATHS_PROVISIONING = $ProvisioningDir
 $env:GF_SERVER_HTTP_ADDR = '127.0.0.1'
 $env:GF_SERVER_HTTP_PORT = '3002'

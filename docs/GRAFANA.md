@@ -114,3 +114,15 @@ Las reglas quedan definidas en `infra/prometheus/alerts.yml`. Para enviar correo
 - PDF semanal: instalar el renderizador y ejecutar `infra/scripts/export_grafana_report.py`. El script recorre los dashboards de la carpeta `SkillFinder`; el parametro `--category` decide la categoria usada en el reporte de detalle.
 
 El renderizador oficial puede consumir bastantes recursos. Grafana documenta como referencia 16 GiB de memoria y 4 CPU para cargas de renderizado exigentes; por eso solo se inicia cuando se necesita exportar PDF. Cambia el valor de `GRAFANA_RENDERER_TOKEN` en `.env` junto con la clave de administrador; Compose entrega el mismo token a Grafana y al renderizador.
+
+## Panel del administrador (Grafana embebido)
+
+El administrador ve los dashboards dentro de la app en la pestana **Metricas**. Como el acceso anonimo de Grafana puede devolver 401 segun la version, la integracion usa **public dashboards**:
+
+- `local-windows/INICIAR-MONITOREO-LOCAL.ps1` inicia una instancia dedicada en `http://localhost:3002` con `allow_embedding=true`.
+- Al arrancar, el script crea un public dashboard por cada tablero de `infra/grafana/dashboards`.
+- `GET /api/admin/metrics/grafana` (solo ADMIN) lista los tableros reales y crea o reutiliza su public dashboard, devolviendo `embedUrl` y `viewUrl`.
+- La app carga `embedUrl` en un iframe con tema oscuro, modo kiosco, rango de 30 dias y refresco de 30 segundos.
+- Si Grafana no responde, la API devuelve `available=false` con el error real y la app muestra el aviso; no se generan datos simulados.
+
+Variables de entorno relacionadas: `GRAFANA_INTERNAL_URL`, `GRAFANA_PUBLIC_URL`, `GRAFANA_EMBED_ADMIN_USER`, `GRAFANA_EMBED_ADMIN_PASSWORD` y, para abrir en el navegador, `EXPO_PUBLIC_GRAFANA_URL`.

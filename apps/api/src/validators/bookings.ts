@@ -14,6 +14,17 @@ export const createBookingSchema = z.object({
   serviceLocationType: z.enum(['AT_BUSINESS', 'AT_CUSTOMER']).optional(),
   serviceLocation: coordinatesSchema.optional(),
   idempotencyKey: z.string().trim().min(8).max(120).optional(),
+  vehicleId: objectId.nullable().optional(),
+  vehicleSharing: z
+    .object({
+      sharePhotos: z.boolean().optional().default(false),
+      shareMileage: z.boolean().optional().default(false),
+      sharePlate: z.boolean().optional().default(false),
+      shareMaintenance: z.boolean().optional().default(false),
+      shareModel3d: z.boolean().optional().default(false),
+      reason: z.string().trim().max(500).nullable().optional(),
+    })
+    .optional(),
 });
 
 export const bookingActionSchema = z.object({

@@ -2,12 +2,50 @@ import { Schema, model, type InferSchemaType } from 'mongoose';
 import {
   BOOKING_STATUSES,
   LOCATION_TYPES,
+  VEHICLE_3D_STATUSES,
+  VEHICLE_TYPES,
 } from '@skillfinder/shared';
 import {
   baseSchemaOptions,
   pointSchema,
   timestampFields,
 } from './schemaHelpers';
+
+const bookingVehicleSchema = new Schema(
+  {
+    type: {
+      type: String,
+      enum: Object.values(VEHICLE_TYPES),
+      required: true,
+    },
+    make: { type: String, required: true },
+    model: { type: String, required: true },
+    year: { type: Number, default: null },
+    color: { type: String, default: null },
+    mileage: { type: Number, default: null },
+    plate: { type: String, default: null },
+    primaryPhotoKey: { type: String, default: null },
+    modelStorageKey: { type: String, default: null },
+    modelStatus: {
+      type: String,
+      enum: Object.values(VEHICLE_3D_STATUSES),
+      default: null,
+    },
+  },
+  { _id: false },
+);
+
+const bookingVehicleSharingSchema = new Schema(
+  {
+    sharePhotos: { type: Boolean, default: false },
+    shareMileage: { type: Boolean, default: false },
+    sharePlate: { type: Boolean, default: false },
+    shareMaintenance: { type: Boolean, default: false },
+    shareModel3d: { type: Boolean, default: false },
+    reason: { type: String, default: null, maxlength: 500 },
+  },
+  { _id: false },
+);
 
 const bookingSchema = new Schema(
   {
@@ -48,6 +86,14 @@ const bookingSchema = new Schema(
     serviceName: { type: String, default: '' },
     customerName: { type: String, default: '' },
     professionalName: { type: String, default: '' },
+    vehicleId: {
+      type: Schema.Types.ObjectId,
+      ref: 'Vehicle',
+      default: null,
+      index: true,
+    },
+    vehicleSnapshot: { type: bookingVehicleSchema, default: null },
+    vehicleSharing: { type: bookingVehicleSharingSchema, default: null },
     idempotencyKey: { type: String, default: null },
     holdExpiresAt: { type: Date, default: null, index: true },
     acceptedAt: { type: Date, default: null },

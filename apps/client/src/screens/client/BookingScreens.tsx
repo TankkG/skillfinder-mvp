@@ -2,14 +2,21 @@ import { Ionicons } from '@expo/vector-icons';
 import type {
   AvailabilityDay,
   Booking,
+  MaintenanceType,
   ProfessionalProfile,
   ProfessionalService,
+} from '@skillfinder/shared';
+import {
+  MAINTENANCE_TYPES,
+  MAINTENANCE_TYPE_LABELS,
+  VEHICLE_3D_STATUS_LABELS,
 } from '@skillfinder/shared';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Alert,
+  Image,
   Pressable,
   RefreshControl,
   ScrollView,
@@ -18,13 +25,15 @@ import {
   View,
 } from 'react-native';
 import { useAuth } from '../../auth/AuthContext';
-import { bookingsApi, catalogApi, professionalsApi } from '../../api/services';
+import { bookingsApi, catalogApi, professionalsApi, vehiclesApi } from '../../api/services';
 import { ProfessionalLocationCard } from '../../components/ProfessionalLocationCard';
+import { Vehicle3DViewer } from '../../components/Vehicle3DViewer';
 import {
   Avatar,
   Badge,
   Button,
   Card,
+  Checkbox,
   Chip,
   Divider,
   EmptyState,
@@ -51,6 +60,7 @@ import {
   humanMinutes,
   isoDaysFromNow,
   statusLabel,
+  todayIso,
 } from '../../utils/format';
 import { safeCurrentLocation } from '../../utils/location';
 
@@ -68,6 +78,8 @@ const statusTone = (
   return 'neutral';
 };
 
+const maintenanceTypeOptions = Object.values(MAINTENANCE_TYPES) as MaintenanceType[];
+
 export const BookingWizardScreen: React.FC<
   RootScreenProps<'BookingWizard'>
 > = ({ route, navigation }) => {
@@ -79,6 +91,13 @@ export const BookingWizardScreen: React.FC<
   const [notes, setNotes] = useState('');
   const [locationType, setLocationType] = useState<'AT_BUSINESS' | 'AT_CUSTOMER'>('AT_BUSINESS');
   const [addressHint, setAddressHint] = useState('');
+  const [vehicleId, setVehicleId] = useState<string | null>(null);
+  const [sharePhotos, setSharePhotos] = useState(false);
+  const [shareMileage, setShareMileage] = useState(true);
+  const [sharePlate, setSharePlate] = useState(false);
+  const [shareMaintenance, setShareMaintenance] = useState(false);
+  const [shareModel3d, setShareModel3d] = useState(false);
+  const [vehicleReason, setVehicleReason] = useState('');
   const [error, setError] = useState<string | null>(null);
   const [submitting, setSubmitting] = useState(false);
   const idempotencyKey = useRef(
@@ -90,6 +109,11 @@ export const BookingWizardScreen: React.FC<
   const cancellationPolicy = useAsync(
     () => catalogApi.content('cancellation-policy'),
     [],
+  );
+  const vehicles = useAsync(() => vehiclesApi.list(), []);
+  const selectedVehicle = useMemo(
+    () => (vehicles.data?.items ?? []).find((vehicle) => vehicle.id === vehicleId) ?? null,
+    [vehicles.data, vehicleId],
   );
   const availability = useAsync(
     () =>
@@ -137,6 +161,17 @@ export const BookingWizardScreen: React.FC<
           serviceLocationType: locationType,
           serviceLocation: location ?? undefined,
           idempotencyKey,
+          vehicleId: vehicleId ?? undefined,
+          vehicleSharing: vehicleId
+            ? {
+                sharePhotos,
+                shareMileage,
+                sharePlate,
+                shareMaintenance,
+                shareModel3d,
+                reason: vehicleReason.trim() || null,
+              }
+            : undefined,
         },
         idempotencyKey,
       );
@@ -352,6 +387,90 @@ export const BookingWizardScreen: React.FC<
             multiline
             placeholder="Describe el problema o detalle relevante."
           />
+          <SectionTitle>Vehiculo (opcional)</SectionTitle>
+          {vehicles.loading && !vehicles.data ? (
+            <Muted>Cargando vehiculos...</Muted>
+          ) : null}
+          {(vehicles.data?.items ?? []).length === 0 ? (
+            <Muted>
+              No tienes vehiculos en tu garaje. Puedes reservar sin asociar uno.
+            </Muted>
+          ) : (
+            <>
+              <ScrollView
+                horizontal
+                showsHorizontalScrollIndicator={false}
+                contentContainerStyle={{ gap: spacing.sm }}
+              >
+                <Chip
+                  label="Sin vehiculo"
+                  selected={!vehicleId}
+                  onPress={() => setVehicleId(null)}
+                />
+                {(vehicles.data?.items ?? []).map((vehicle) => (
+                  <Chip
+                    key={vehicle.id}
+                    label={`${vehicle.make} ${vehicle.model}`}
+                    selected={vehicleId === vehicle.id}
+                    onPress={() => setVehicleId(vehicle.id)}
+                  />
+                ))}
+              </ScrollView>
+              {selectedVehicle ? (
+                <Card style={{ gap: spacing.sm }}>
+                  <Muted>
+                    Elige que datos compartes con el profesional. La placa y el
+                    VIN son privados y no se comparten sin tu autorizacion.
+                  </Muted>
+                  <Checkbox
+                    checked={sharePhotos}
+                    onToggle={() => setSharePhotos((value) => !value)}
+                    label="Compartir fotos del vehiculo"
+                  />
+                  <Checkbox
+                    checked={shareModel3d}
+                    onToggle={() => setShareModel3d((value) => !value)}
+                    label="Compartir modelo 3D del vehiculo"
+                  />
+                  {selectedVehicle.model3d ? (
+                    <Muted>
+                      Estado del modelo 3D:{' '}
+                      {VEHICLE_3D_STATUS_LABELS[selectedVehicle.model3d.status] ??
+                        selectedVehicle.model3d.status}
+                      . El profesional solo podra verlo si autorizas esta opcion
+                      y el modelo esta listo.
+                    </Muted>
+                  ) : (
+                    <Muted>
+                      Este vehiculo aun no tiene modelo 3D. Puedes autorizar su
+                      comparticion para cuando este disponible.
+                    </Muted>
+                  )}
+                  <Checkbox
+                    checked={shareMileage}
+                    onToggle={() => setShareMileage((value) => !value)}
+                    label="Compartir kilometraje"
+                  />
+                  <Checkbox
+                    checked={sharePlate}
+                    onToggle={() => setSharePlate((value) => !value)}
+                    label="Compartir placa"
+                  />
+                  <Checkbox
+                    checked={shareMaintenance}
+                    onToggle={() => setShareMaintenance((value) => !value)}
+                    label="Compartir historial de mantenimiento"
+                  />
+                  <Input
+                    label="Motivo o contexto (opcional)"
+                    value={vehicleReason}
+                    onChangeText={setVehicleReason}
+                    placeholder="Ej. revision de frenos"
+                  />
+                </Card>
+              ) : null}
+            </>
+          )}
           <Muted>Cliente: {user?.name}</Muted>
           <SectionTitle>Politica de cancelacion</SectionTitle>
           <Card style={{ gap: spacing.xs }}>
@@ -473,6 +592,12 @@ export const BookingDetailScreen: React.FC<
   const [reason, setReason] = useState('');
   const [messageText, setMessageText] = useState('');
   const [sendingMessage, setSendingMessage] = useState(false);
+  const [showProposal, setShowProposal] = useState(false);
+  const [proposalType, setProposalType] = useState<MaintenanceType>('general');
+  const [proposalDescription, setProposalDescription] = useState('');
+  const [proposalDate, setProposalDate] = useState(todayIso());
+  const [proposalMileage, setProposalMileage] = useState('');
+  const [proposalInterval, setProposalInterval] = useState('');
 
   const run = async (action: () => Promise<unknown>) => {
     setBusy(true);
@@ -501,6 +626,37 @@ export const BookingDetailScreen: React.FC<
       setError(errorMessage(caught));
     } finally {
       setSendingMessage(false);
+    }
+  };
+
+  const submitProposal = async () => {
+    if (proposalDescription.trim().length < 3) {
+      setError('Describe el trabajo realizado.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await bookingsApi.proposeMaintenance(route.params.id, {
+        type: proposalType,
+        description: proposalDescription.trim(),
+        performedAt: proposalDate,
+        mileageAtService: proposalMileage ? Number(proposalMileage) : null,
+        nextIntervalKm: proposalInterval ? Number(proposalInterval) : null,
+      });
+      setShowProposal(false);
+      setProposalDescription('');
+      setProposalMileage('');
+      setProposalInterval('');
+      Alert.alert(
+        'Propuesta enviada',
+        'El cliente debe confirmarla. No se guardara en su historial hasta que la acepte.',
+      );
+      await booking.reload();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(false);
     }
   };
 
@@ -565,6 +721,148 @@ export const BookingDetailScreen: React.FC<
         {data.notes ? <KeyValue label="Notas" value={data.notes} /> : null}
         <KeyValue label="Creada" value={formatDateTime(data.createdAt)} />
       </Card>
+
+      {data.vehicle ? (
+        <>
+          <SectionTitle>Vehiculo de la reserva</SectionTitle>
+          <Card style={{ gap: spacing.sm }}>
+            <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={styles.bold}>
+                {[data.vehicle.make, data.vehicle.model, data.vehicle.year]
+                  .filter(Boolean)
+                  .join(' ')}
+              </Text>
+              {data.vehicle.modelStatus ? (
+                <Badge
+                  tone={
+                    data.vehicle.modelStatus === 'ready'
+                      ? 'success'
+                      : data.vehicle.modelStatus === 'failed'
+                        ? 'danger'
+                        : 'warning'
+                  }
+                  label={
+                    VEHICLE_3D_STATUS_LABELS[data.vehicle.modelStatus] ??
+                    data.vehicle.modelStatus
+                  }
+                />
+              ) : null}
+            </Row>
+            {data.vehicle.photoUrl ? (
+              <Image
+                source={{ uri: data.vehicle.photoUrl }}
+                style={styles.vehiclePhoto}
+              />
+            ) : null}
+            {data.vehicle.mileage != null ? (
+              <KeyValue
+                label="Kilometraje"
+                value={`${data.vehicle.mileage.toLocaleString()} km`}
+              />
+            ) : null}
+            {data.vehicle.plate ? (
+              <KeyValue label="Placa" value={data.vehicle.plate} />
+            ) : null}
+            {data.vehicle.reason ? (
+              <KeyValue label="Motivo" value={data.vehicle.reason} />
+            ) : null}
+            {data.vehicle.sharedMaintenance &&
+            data.vehicle.sharedMaintenance.length > 0 ? (
+              <View style={{ gap: 4 }}>
+                <Text style={styles.bold}>Historial compartido</Text>
+                {data.vehicle.sharedMaintenance.map((record) => (
+                  <Text key={record.id} style={styles.smallMuted}>
+                    · {MAINTENANCE_TYPE_LABELS[record.type] ?? record.type} —{' '}
+                    {formatDate(record.performedAt)}
+                  </Text>
+                ))}
+              </View>
+            ) : null}
+            {data.vehicle.modelUrl ? (
+              <View style={{ gap: spacing.xs }}>
+                <Text style={styles.bold}>Modelo 3D del vehiculo</Text>
+                <Vehicle3DViewer
+                  modelUrl={data.vehicle.modelUrl}
+                  plate={data.vehicle.plate}
+                  height={320}
+                  note="El modelo se muestra con el color registrado del vehiculo."
+                />
+              </View>
+            ) : data.vehicle.modelStatus ? (
+              <Muted>
+                Modelo 3D:{' '}
+                {VEHICLE_3D_STATUS_LABELS[data.vehicle.modelStatus] ??
+                  data.vehicle.modelStatus}
+                . El enlace estara disponible cuando el modelo este listo.
+              </Muted>
+            ) : null}
+            <Muted>
+              El profesional solo ve los datos que autorizaste al reservar.
+            </Muted>
+          </Card>
+        </>
+      ) : null}
+
+      {data.pendingMaintenanceProposal ? (
+        <>
+          <SectionTitle>Propuesta de mantenimiento</SectionTitle>
+          <Card style={{ gap: spacing.sm }}>
+            <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+              <Text style={styles.bold}>
+                {MAINTENANCE_TYPE_LABELS[data.pendingMaintenanceProposal.type] ??
+                  data.pendingMaintenanceProposal.type}
+              </Text>
+              <Badge tone="warning" label="Pendiente de confirmacion" />
+            </Row>
+            <Muted>{data.pendingMaintenanceProposal.description}</Muted>
+            <Text style={styles.smallMuted}>
+              {formatDate(data.pendingMaintenanceProposal.performedAt)}
+              {data.pendingMaintenanceProposal.mileageAtService != null
+                ? ` · ${data.pendingMaintenanceProposal.mileageAtService.toLocaleString()} km`
+                : ''}
+            </Text>
+            {isClient ? (
+              <>
+                <Muted>
+                  No se guardara en tu historial hasta que confirmes.
+                </Muted>
+                <Row style={{ gap: spacing.sm }}>
+                  <Button
+                    title="Rechazar"
+                    variant="secondary"
+                    small
+                    loading={busy}
+                    onPress={() =>
+                      void run(() =>
+                        vehiclesApi.rejectProposal(
+                          data.pendingMaintenanceProposal!.id,
+                          'Rechazado por el propietario',
+                        ),
+                      )
+                    }
+                    style={{ flex: 1 }}
+                  />
+                  <Button
+                    title="Confirmar"
+                    small
+                    loading={busy}
+                    onPress={() =>
+                      void run(() =>
+                        vehiclesApi.confirmProposal(
+                          data.pendingMaintenanceProposal!.id,
+                        ),
+                      )
+                    }
+                    style={{ flex: 1 }}
+                  />
+                </Row>
+              </>
+            ) : (
+              <Muted>Esperando la confirmacion del propietario.</Muted>
+            )}
+          </Card>
+        </>
+      ) : null}
 
       <ProfessionalLocationCard
         professional={professional.data}
@@ -696,6 +994,88 @@ export const BookingDetailScreen: React.FC<
             {data.myReview.comment ? <Muted>{data.myReview.comment}</Muted> : null}
           </Card>
         ) : null}
+        {isProfessional && data.vehicle ? (
+          <Card style={{ gap: spacing.sm }}>
+            <Text style={styles.bold}>Registrar trabajo realizado</Text>
+            <Muted>
+              El cliente debe confirmar la propuesta antes de que se guarde en
+              su historial.
+            </Muted>
+            {showProposal ? (
+              <>
+                <ScrollView
+                  horizontal
+                  showsHorizontalScrollIndicator={false}
+                  contentContainerStyle={{ gap: spacing.sm }}
+                >
+                  {maintenanceTypeOptions.map((type) => (
+                    <Chip
+                      key={type}
+                      label={MAINTENANCE_TYPE_LABELS[type]}
+                      selected={proposalType === type}
+                      onPress={() => setProposalType(type)}
+                    />
+                  ))}
+                </ScrollView>
+                <Input
+                  label="Descripcion del trabajo"
+                  value={proposalDescription}
+                  onChangeText={setProposalDescription}
+                  multiline
+                  placeholder="Cambio de pastillas delanteras"
+                />
+                <Row style={{ gap: spacing.sm }}>
+                  <View style={{ flex: 1 }}>
+                    <Input
+                      label="Fecha (AAAA-MM-DD)"
+                      value={proposalDate}
+                      onChangeText={setProposalDate}
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Input
+                      label="Kilometraje"
+                      value={proposalMileage}
+                      onChangeText={setProposalMileage}
+                      keyboardType="number-pad"
+                      placeholder="46000"
+                    />
+                  </View>
+                </Row>
+                <Input
+                  label="Proximo intervalo (km, opcional)"
+                  value={proposalInterval}
+                  onChangeText={setProposalInterval}
+                  keyboardType="number-pad"
+                  hint="Solo si el fabricante o tu diagnostico lo indican."
+                />
+                <Row style={{ gap: spacing.sm }}>
+                  <Button
+                    title="Cancelar"
+                    variant="secondary"
+                    small
+                    onPress={() => setShowProposal(false)}
+                    style={{ flex: 1 }}
+                  />
+                  <Button
+                    title="Enviar propuesta"
+                    small
+                    loading={busy}
+                    onPress={() => void submitProposal()}
+                    style={{ flex: 1 }}
+                  />
+                </Row>
+              </>
+            ) : (
+              <Button
+                title="Proponer mantenimiento"
+                icon="build-outline"
+                variant="secondary"
+                onPress={() => setShowProposal(true)}
+              />
+            )}
+          </Card>
+        ) : null}
         {isClient || isProfessional ? (
           <Button
             title="Enviar reporte"
@@ -787,6 +1167,12 @@ const styles = StyleSheet.create({
   smallMuted: {
     color: colors.textMuted,
     fontSize: 12,
+  },
+  vehiclePhoto: {
+    width: '100%',
+    height: 170,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceAlt,
   },
   price: {
     color: colors.primary,

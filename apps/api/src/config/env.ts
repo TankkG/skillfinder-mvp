@@ -55,6 +55,44 @@ const envSchema = z.object({
   BOOKING_MAX_FUTURE_DAYS: z.coerce.number().int().positive().default(60),
   SERVICE_BUFFER_MINUTES: z.coerce.number().int().min(0).default(0),
   EXPIRATION_JOB_INTERVAL_MS: z.coerce.number().int().positive().default(60000),
+  ASSET_URL_TTL_SECONDS: z.coerce.number().int().min(60).max(3600).default(600),
+  MAX_VEHICLE_PHOTOS: z.coerce.number().int().min(4).max(40).default(20),
+  AI_PROVIDER: z.enum(['rules', 'openai_compatible']).default('rules'),
+  AI_API_KEY: z.string().optional().default(''),
+  AI_BASE_URL: z.string().optional().default(''),
+  AI_MODEL: z.string().optional().default(''),
+  WEB_SEARCH_PROVIDER: z.enum(['none', 'custom']).default('none'),
+  WEB_SEARCH_API_KEY: z.string().optional().default(''),
+  WEB_SEARCH_BASE_URL: z.string().optional().default(''),
+  WEB_SEARCH_MAX_RESULTS: z.coerce.number().int().min(1).max(10).default(5),
+  VEHICLE_3D_PROVIDER: z
+    .enum(['none', 'custom', 'hunyuan3d'])
+    .default('none'),
+  VEHICLE_3D_API_KEY: z.string().optional().default(''),
+  VEHICLE_3D_API_URL: z.string().optional().default(''),
+  VEHICLE_3D_STEPS: z.coerce.number().int().min(1).max(100).default(10),
+  VEHICLE_3D_OCTREE_RESOLUTION: z.coerce
+    .number()
+    .int()
+    .min(16)
+    .max(512)
+    .default(256),
+  VEHICLE_3D_TIMEOUT_MS: z.coerce
+    .number()
+    .int()
+    .min(30_000)
+    .max(1_800_000)
+    .default(300_000),
+  VEHICLE_3D_MAX_ATTEMPTS: z.coerce.number().int().min(1).max(20).default(5),
+  VEHICLE_3D_RETENTION_DAYS: z.coerce.number().int().min(1).max(3650).default(30),
+  VEHICLE_IDENTIFICATION_PROVIDER: z
+    .enum(['none', 'custom'])
+    .default('none'),
+  VEHICLE_IDENTIFICATION_API_KEY: z.string().optional().default(''),
+  VEHICLE_IDENTIFICATION_API_URL: z.string().optional().default(''),
+  VEHICLE_PLATE_OCR_PROVIDER: z.enum(['none', 'custom']).default('none'),
+  VEHICLE_PLATE_OCR_API_KEY: z.string().optional().default(''),
+  VEHICLE_PLATE_OCR_API_URL: z.string().optional().default(''),
 });
 
 const parsed = envSchema.safeParse(process.env);

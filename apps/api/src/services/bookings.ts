@@ -4,6 +4,7 @@ import {
   BOOKING_STATUSES,
   LOCATION_TYPES,
   VERIFICATION_STATUSES,
+  VEHICLE_STATUSES,
 } from '@skillfinder/shared';
 import { env } from '../config/env';
 import { logger } from '../config/logger';
@@ -14,12 +15,23 @@ import {
   ProfessionalProfile,
   Service,
   User,
+  Vehicle,
 } from '../models';
 import { supportsTransactions } from '../database/connect';
 import { assertSlotAvailable, findNextAvailability } from './availability';
 import { notifyUser } from './notifications';
+import { buildVehicleSnapshot } from './garage';
 import { ApiError } from '../utils/errors';
 import { buildSlots, formatInZone, toUTC } from '../utils/time';
+
+export interface BookingVehicleSharingInput {
+  sharePhotos?: boolean;
+  shareMileage?: boolean;
+  sharePlate?: boolean;
+  shareMaintenance?: boolean;
+  shareModel3d?: boolean;
+  reason?: string | null;
+}
 
 export interface CreateBookingInput {
   customerId: string;
@@ -31,6 +43,8 @@ export interface CreateBookingInput {
   serviceLocationType?: 'AT_BUSINESS' | 'AT_CUSTOMER';
   serviceLocation?: { latitude: number; longitude: number } | null;
   idempotencyKey?: string | null;
+  vehicleId?: string | null;
+  vehicleSharing?: BookingVehicleSharingInput | null;
 }
 
 let transactionSupport: boolean | null = null;
@@ -138,6 +152,41 @@ export const createBooking = async (input: CreateBookingInput) => {
     }
   }
 
+  let vehicleSnapshot: Awaited<ReturnType<typeof buildVehicleSnapshot>> | null =
+    null;
+  let vehicleSharing: {
+    sharePhotos: boolean;
+    shareMileage: boolean;
+    sharePlate: boolean;
+    shareMaintenance: boolean;
+    shareModel3d: boolean;
+    reason: string | null;
+  } | null = null;
+
+  if (input.vehicleId) {
+    const vehicle = await Vehicle.findById(input.vehicleId);
+    if (!vehicle) {
+      throw ApiError.notFound('El vehiculo seleccionado no existe.');
+    }
+    if (String(vehicle.ownerId) !== input.customerId) {
+      throw ApiError.forbidden('El vehiculo no pertenece a tu cuenta.');
+    }
+    if (vehicle.status !== VEHICLE_STATUSES.ACTIVE) {
+      throw ApiError.unprocessable(
+        'Solo puedes asociar un vehiculo activo a una reserva.',
+      );
+    }
+    vehicleSnapshot = await buildVehicleSnapshot(vehicle);
+    vehicleSharing = {
+      sharePhotos: Boolean(input.vehicleSharing?.sharePhotos),
+      shareMileage: Boolean(input.vehicleSharing?.shareMileage),
+      sharePlate: Boolean(input.vehicleSharing?.sharePlate),
+      shareMaintenance: Boolean(input.vehicleSharing?.shareMaintenance),
+      shareModel3d: Boolean(input.vehicleSharing?.shareModel3d),
+      reason: input.vehicleSharing?.reason?.trim().slice(0, 500) ?? null,
+    };
+  }
+
   const bookingId = new Types.ObjectId();
   const holdExpiresAt = DateTime.now()
     .plus({ minutes: env.BOOKING_HOLD_MINUTES })
@@ -184,6 +233,9 @@ export const createBooking = async (input: CreateBookingInput) => {
     professionalName: profile.businessName,
     idempotencyKey: input.idempotencyKey ?? null,
     holdExpiresAt,
+    vehicleId: input.vehicleId ? new Types.ObjectId(input.vehicleId) : null,
+    vehicleSnapshot,
+    vehicleSharing,
   };
 
   try {

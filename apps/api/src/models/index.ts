@@ -5,3 +5,4 @@ export * from './booking';
 export * from './review';
 export * from './engagement';
 export * from './system';
+export * from './garage';

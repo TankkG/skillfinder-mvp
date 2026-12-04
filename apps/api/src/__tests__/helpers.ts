@@ -8,15 +8,24 @@ import {
   VERIFICATION_STATUSES,
 } from '@skillfinder/shared';
 import {
+  AIConversation,
+  AIMessage,
   Booking,
   BookingSlotLock,
+  MaintenanceRecommendation,
+  MaintenanceRecord,
   ProfessionalProfile,
+  ProfessionalVerification,
   Review,
   Service,
   ServiceCategory,
   User,
+  Vehicle,
+  Vehicle3DModel,
+  VehicleMedia,
   WeeklySchedule,
 } from '../models';
+import { VEHICLE_TYPES } from '@skillfinder/shared';
 
 export const TEST_ZONE = 'America/La_Paz';
 
@@ -34,6 +43,14 @@ export const startTestDatabase = async (): Promise<void> => {
     ServiceCategory.init(),
     WeeklySchedule.init(),
     ProfessionalProfile.init(),
+    Vehicle.init(),
+    VehicleMedia.init(),
+    Vehicle3DModel.init(),
+    MaintenanceRecord.init(),
+    MaintenanceRecommendation.init(),
+    AIConversation.init(),
+    AIMessage.init(),
+    ProfessionalVerification.init(),
   ]);
 };
 
@@ -185,3 +202,17 @@ export const createCompletedBooking = async (input: {
     serviceName: 'Servicio de prueba',
   });
 };
+
+export const createVehicle = async (
+  ownerId: string,
+  overrides: Record<string, unknown> = {},
+) =>
+  Vehicle.create({
+    ownerId,
+    type: VEHICLE_TYPES.CAR,
+    make: 'Toyota',
+    model: 'Corolla',
+    year: 2018,
+    currentMileage: 45000,
+    ...overrides,
+  });

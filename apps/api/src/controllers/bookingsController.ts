@@ -1,8 +1,10 @@
 import mongoose from 'mongoose';
 import { DateTime } from 'luxon';
+import type { Request } from 'express';
 import {
   ACTIVE_BOOKING_STATUSES,
   BOOKING_STATUSES,
+  VEHICLE_3D_STATUSES,
 } from '@skillfinder/shared';
 import { env } from '../config/env';
 import {
@@ -17,8 +19,15 @@ import { ApiError } from '../utils/errors';
 import {
   mapBooking,
   mapBookingMessage,
+  mapBookingVehicle,
+  mapMaintenanceRecord,
   mapReview,
 } from '../utils/mappers';
+import {
+  absoluteAssetUrl,
+  vehicleMediaPath,
+  vehicleModelPath,
+} from '../utils/signedAssets';
 import { paginated, parsePagination } from '../utils/pagination';
 import {
   acceptBooking,
@@ -29,6 +38,15 @@ import {
   rejectBooking,
   startBooking,
 } from '../services/bookings';
+import {
+  createProfessionalProposal,
+  pendingProposalForBooking,
+  sharedMaintenanceForVehicle,
+} from '../services/maintenance';
+import {
+  primaryVehicleMedia,
+  vehicleModel3D,
+} from '../services/garage';
 import { idempotencyKeyFrom } from '../validators/bookings';
 import { writeAuditLog } from '../utils/audit';
 import { notifyUser } from '../services/notifications';
@@ -64,6 +82,94 @@ const bookingWithReview = async (
   });
 };
 
+/**
+ * Devuelve el vehiculo de la reserva respetando lo que el cliente compartio.
+ * El cliente ve sus propios datos; el profesional solo lo autorizado.
+ */
+const vehicleExtrasForViewer = async (
+  req: Request,
+  booking: any,
+  userId: string,
+) => {
+  const snapshot = booking.vehicleSnapshot;
+  if (!booking.vehicleId || !snapshot) {
+    return { vehicle: null, pendingMaintenanceProposal: null };
+  }
+  const isCustomer = String(booking.customerId) === userId;
+  const isProfessional = String(booking.professionalId) === userId;
+  const isAdmin = req.user?.role === 'ADMIN';
+  const sharing = booking.vehicleSharing ?? {};
+  const canSeePhoto = isCustomer || isAdmin || Boolean(sharing.sharePhotos);
+  const canSeeModel = isCustomer || isAdmin || Boolean(sharing.shareModel3d);
+
+  const [primary, model, pending] = await Promise.all([
+    primaryVehicleMedia(String(booking.vehicleId)),
+    vehicleModel3D(String(booking.vehicleId)),
+    pendingProposalForBooking(String(booking._id)),
+  ]);
+
+  const photoUrl =
+    primary && canSeePhoto
+      ? absoluteAssetUrl(req, vehicleMediaPath(String(primary._id)))
+      : null;
+  const modelUrl =
+    model &&
+    model.status === VEHICLE_3D_STATUSES.READY &&
+    canSeeModel
+      ? absoluteAssetUrl(req, vehicleModelPath(String(booking.vehicleId)))
+      : null;
+
+  if (isCustomer || isAdmin) {
+    return {
+      vehicle: {
+        id: String(booking.vehicleId),
+        type: snapshot.type,
+        make: snapshot.make,
+        model: snapshot.model,
+        year: snapshot.year ?? null,
+        color: snapshot.color ?? null,
+        mileage: snapshot.mileage ?? null,
+        plate: snapshot.plate ?? null,
+        photoUrl,
+        modelUrl,
+        modelStatus: snapshot.modelStatus ?? null,
+        reason: sharing.reason ?? null,
+        sharedMaintenance: [],
+      },
+      pendingMaintenanceProposal: pending ? mapMaintenanceRecord(pending) : null,
+    };
+  }
+
+  if (isProfessional) {
+    const sharedMaintenance = sharing.shareMaintenance
+      ? (await sharedMaintenanceForVehicle(String(booking.vehicleId))).map(
+          (record) => mapMaintenanceRecord(record),
+        )
+      : [];
+    return {
+      vehicle: mapBookingVehicle(booking, {
+        photoUrl,
+        modelUrl,
+        sharedMaintenance,
+      }),
+      pendingMaintenanceProposal: pending ? mapMaintenanceRecord(pending) : null,
+    };
+  }
+
+  return { vehicle: null, pendingMaintenanceProposal: null };
+};
+
+const bookingForViewer = async (
+  req: Request,
+  booking: any,
+  userId: string,
+) => {
+  const base = await bookingWithReview(booking, userId);
+  if (!base) return null;
+  const extras = await vehicleExtrasForViewer(req, booking, userId);
+  return { ...base, ...extras };
+};
+
 export const createBookingHandler = asyncHandler(async (req, res) => {
   const body = req.body as {
     professionalId: string;
@@ -73,6 +179,15 @@ export const createBookingHandler = asyncHandler(async (req, res) => {
     serviceLocationType?: 'AT_BUSINESS' | 'AT_CUSTOMER';
     serviceLocation?: { latitude: number; longitude: number };
     idempotencyKey?: string;
+    vehicleId?: string | null;
+    vehicleSharing?: {
+      sharePhotos?: boolean;
+      shareMileage?: boolean;
+      sharePlate?: boolean;
+      shareMaintenance?: boolean;
+      shareModel3d?: boolean;
+      reason?: string | null;
+    };
   };
 
   const headerKey = idempotencyKeyFrom(req.get('idempotency-key'));
@@ -88,6 +203,8 @@ export const createBookingHandler = asyncHandler(async (req, res) => {
     serviceLocationType: body.serviceLocationType,
     serviceLocation: body.serviceLocation,
     idempotencyKey,
+    vehicleId: body.vehicleId ?? null,
+    vehicleSharing: body.vehicleSharing ?? null,
   });
 
   await writeAuditLog(
@@ -96,13 +213,17 @@ export const createBookingHandler = asyncHandler(async (req, res) => {
       action: 'BOOKING_CREATED',
       entityType: 'BOOKING',
       entityId: String(result.booking._id),
-      metadata: { reused: result.reused, idempotencyKey: Boolean(idempotencyKey) },
+      metadata: {
+        reused: result.reused,
+        idempotencyKey: Boolean(idempotencyKey),
+        vehicleId: body.vehicleId ?? null,
+      },
     },
     req,
   );
 
   res.status(result.reused ? 200 : 201).json({
-    booking: await bookingWithReview(result.booking, req.user!.id),
+    booking: await bookingForViewer(req, result.booking, req.user!.id),
     reused: result.reused,
   });
 });
@@ -161,17 +282,7 @@ export const listMyBookings = asyncHandler(async (req, res) => {
   ]);
 
   const dto = await Promise.all(
-    bookings.map(async (booking) => {
-      const myReview = await Review.findOne({
-        bookingId: booking._id,
-        reviewerId: req.user!.id,
-      }).lean();
-      return mapBooking(booking, {
-        canReview:
-          booking.status === BOOKING_STATUSES.COMPLETED && !myReview,
-        myReview: myReview ? mapReview(myReview) : null,
-      });
-    }),
+    bookings.map((booking) => bookingForViewer(req, booking, req.user!.id)),
   );
 
   res.json(paginated(dto, total, pagination.page, pagination.pageSize));
@@ -188,7 +299,7 @@ export const getBooking = asyncHandler(async (req, res) => {
     throw ApiError.forbidden('No participas en esta reserva.');
   }
 
-  res.json(await bookingWithReview(booking, req.user!.id));
+  res.json(await bookingForViewer(req, booking, req.user!.id));
 });
 
 export const listBookingMessages = asyncHandler(async (req, res) => {
@@ -265,7 +376,7 @@ const actionHandler =
         },
         req,
       );
-      res.json(await bookingWithReview(booking as never, req.user!.id));
+      res.json(await bookingForViewer(req, booking as never, req.user!.id));
     });
 
 export const acceptBookingHandler = actionHandler(
@@ -311,7 +422,7 @@ export const cancelBookingHandler = asyncHandler(async (req, res) => {
     },
     req,
   );
-  res.json(await bookingWithReview(booking, req.user!.id));
+  res.json(await bookingForViewer(req, booking, req.user!.id));
 });
 
 export const bookingsOverview = asyncHandler(async (req, res) => {
@@ -357,3 +468,30 @@ export const bookingsOverview = asyncHandler(async (req, res) => {
     upcoming: upcoming.map((booking) => mapBooking(booking)),
   });
 });
+
+export const createMaintenanceProposalHandler = asyncHandler(
+  async (req, res) => {
+    const booking = await Booking.findById(req.params.id);
+    if (!booking) throw ApiError.notFound('La reserva no existe.');
+    if (String(booking.professionalId) !== req.user!.id) {
+      throw ApiError.forbidden('La reserva no pertenece a tu agenda.');
+    }
+    const record = await createProfessionalProposal({
+      professionalId: req.user!.id,
+      professionalName: req.user!.name,
+      bookingId: req.params.id,
+      payload: req.body,
+    });
+    await writeAuditLog(
+      {
+        actorId: req.user!.id,
+        action: 'MAINTENANCE_PROPOSAL_CREATED',
+        entityType: 'MAINTENANCE_RECORD',
+        entityId: String(record._id),
+        metadata: { bookingId: req.params.id },
+      },
+      req,
+    );
+    res.status(201).json({ proposal: mapMaintenanceRecord(record) });
+  },
+);

@@ -13,6 +13,13 @@ export default defineConfig({
       MONGODB_URI: 'mongodb://127.0.0.1:27017/skillfinder-test',
       JWT_ACCESS_SECRET: 'test-access-secret-value',
       JWT_REFRESH_SECRET: 'test-refresh-secret-value',
+      // Los tests no deben llamar proveedores externos aunque el .env local
+      // tenga el proveedor 3D gratuito activado.
+      AI_PROVIDER: 'rules',
+      WEB_SEARCH_PROVIDER: 'none',
+      VEHICLE_3D_PROVIDER: 'none',
+      VEHICLE_IDENTIFICATION_PROVIDER: 'none',
+      VEHICLE_PLATE_OCR_PROVIDER: 'none',
     },
   },
   resolve: {

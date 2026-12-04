@@ -231,3 +231,234 @@ export const DAY_STATUSES = {
   CLOSED: 'CLOSED',
 } as const;
 export type DayStatus = (typeof DAY_STATUSES)[keyof typeof DAY_STATUSES];
+
+/* ------------------------------------------------------------------------- */
+/* Garaje digital, mantenimiento, IA y verificacion de negocio                */
+/* ------------------------------------------------------------------------- */
+
+export const VEHICLE_TYPES = {
+  CAR: 'car',
+  MOTORCYCLE: 'motorcycle',
+} as const;
+export type VehicleType = (typeof VEHICLE_TYPES)[keyof typeof VEHICLE_TYPES];
+
+export const VEHICLE_STATUSES = {
+  ACTIVE: 'active',
+  ARCHIVED: 'archived',
+  SOLD: 'sold',
+} as const;
+export type VehicleStatus =
+  (typeof VEHICLE_STATUSES)[keyof typeof VEHICLE_STATUSES];
+
+export const VEHICLE_PHOTO_VIEWS = {
+  FRONT: 'front',
+  RIGHT: 'right',
+  REAR: 'rear',
+  LEFT: 'left',
+  FRONT_LEFT: 'front_left',
+  FRONT_RIGHT: 'front_right',
+  REAR_LEFT: 'rear_left',
+  REAR_RIGHT: 'rear_right',
+  ROOF: 'roof',
+  INTERIOR: 'interior',
+  DETAIL: 'detail',
+  PLATE: 'plate',
+} as const;
+export type VehiclePhotoView =
+  (typeof VEHICLE_PHOTO_VIEWS)[keyof typeof VEHICLE_PHOTO_VIEWS];
+
+/** Vistas minimas solicitadas por el protocolo de reconstruccion 3D. */
+export const REQUIRED_VEHICLE_PHOTO_VIEWS: VehiclePhotoView[] = [
+  VEHICLE_PHOTO_VIEWS.FRONT,
+  VEHICLE_PHOTO_VIEWS.RIGHT,
+  VEHICLE_PHOTO_VIEWS.REAR,
+  VEHICLE_PHOTO_VIEWS.LEFT,
+];
+
+export const VEHICLE_PHOTO_VIEW_LABELS: Record<VehiclePhotoView, string> = {
+  front: 'Frente',
+  right: 'Lado derecho',
+  rear: 'Parte trasera',
+  left: 'Lado izquierdo',
+  front_left: 'Frente izquierda (3/4)',
+  front_right: 'Frente derecha (3/4)',
+  rear_left: 'Atras izquierda (3/4)',
+  rear_right: 'Atras derecha (3/4)',
+  roof: 'Techo',
+  interior: 'Interior',
+  detail: 'Detalle',
+  plate: 'Placa',
+};
+
+export const VEHICLE_3D_STATUSES = {
+  PENDING: 'pending',
+  PROCESSING: 'processing',
+  READY: 'ready',
+  FAILED: 'failed',
+} as const;
+export type Vehicle3DStatus =
+  (typeof VEHICLE_3D_STATUSES)[keyof typeof VEHICLE_3D_STATUSES];
+
+export const VEHICLE_3D_STATUS_LABELS: Record<Vehicle3DStatus, string> = {
+  pending: 'Pendiente',
+  processing: 'Procesando',
+  ready: 'Modelo listo',
+  failed: 'No disponible',
+};
+
+export const VEHICLE_3D_OWNER_DECISIONS = {
+  CONFIRMED: 'confirmed',
+  REJECTED: 'rejected',
+} as const;
+export type Vehicle3DOwnerDecision =
+  (typeof VEHICLE_3D_OWNER_DECISIONS)[keyof typeof VEHICLE_3D_OWNER_DECISIONS];
+
+export const VEHICLE_3D_OWNER_DECISION_LABELS: Record<
+  Vehicle3DOwnerDecision,
+  string
+> = {
+  confirmed: 'Modelo confirmado por el propietario',
+  rejected: 'Modelo rechazado por el propietario',
+};
+
+export const MAINTENANCE_TYPES = {
+  OIL_CHANGE: 'oil_change',
+  OIL_FILTER: 'oil_filter',
+  AIR_FILTER: 'air_filter',
+  FUEL_FILTER: 'fuel_filter',
+  BRAKES: 'brakes',
+  TIRES: 'tires',
+  BATTERY: 'battery',
+  ELECTRICAL: 'electrical',
+  SPARK_PLUGS: 'spark_plugs',
+  COOLANT: 'coolant',
+  BRAKE_FLUID: 'brake_fluid',
+  ENGINE: 'engine',
+  TRANSMISSION: 'transmission',
+  SUSPENSION: 'suspension',
+  BODYWORK: 'bodywork',
+  DIAGNOSIS: 'diagnosis',
+  GENERAL: 'general',
+  OTHER: 'other',
+} as const;
+export type MaintenanceType =
+  (typeof MAINTENANCE_TYPES)[keyof typeof MAINTENANCE_TYPES];
+
+export const MAINTENANCE_TYPE_LABELS: Record<MaintenanceType, string> = {
+  oil_change: 'Cambio de aceite',
+  oil_filter: 'Filtro de aceite',
+  air_filter: 'Filtro de aire',
+  fuel_filter: 'Filtro de combustible',
+  brakes: 'Frenos',
+  tires: 'Neumaticos',
+  battery: 'Bateria',
+  electrical: 'Sistema electrico',
+  spark_plugs: 'Bujias',
+  coolant: 'Refrigerante',
+  brake_fluid: 'Liquido de frenos',
+  engine: 'Motor',
+  transmission: 'Transmision',
+  suspension: 'Suspension',
+  bodywork: 'Chaperia / carroceria',
+  diagnosis: 'Diagnostico',
+  general: 'Mantenimiento general',
+  other: 'Otro trabajo',
+};
+
+export const MAINTENANCE_STATUSES = {
+  DRAFT: 'draft',
+  PENDING_OWNER_CONFIRMATION: 'pending_owner_confirmation',
+  CONFIRMED: 'confirmed',
+  REJECTED: 'rejected',
+  CANCELLED: 'cancelled',
+} as const;
+export type MaintenanceStatus =
+  (typeof MAINTENANCE_STATUSES)[keyof typeof MAINTENANCE_STATUSES];
+
+export const MAINTENANCE_STATUS_LABELS: Record<MaintenanceStatus, string> = {
+  draft: 'Borrador',
+  pending_owner_confirmation: 'Pendiente de confirmacion',
+  confirmed: 'Confirmado',
+  rejected: 'Rechazado',
+  cancelled: 'Anulado',
+};
+
+export const MAINTENANCE_RECOMMENDATION_STATUSES = {
+  UPCOMING: 'upcoming',
+  DUE: 'due',
+  OVERDUE: 'overdue',
+  DISMISSED: 'dismissed',
+  UNKNOWN: 'unknown',
+} as const;
+export type MaintenanceRecommendationStatus =
+  (typeof MAINTENANCE_RECOMMENDATION_STATUSES)[keyof typeof MAINTENANCE_RECOMMENDATION_STATUSES];
+
+export const MAINTENANCE_RECOMMENDATION_STATUS_LABELS: Record<
+  MaintenanceRecommendationStatus,
+  string
+> = {
+  upcoming: 'Proximo',
+  due: 'Pendiente',
+  overdue: 'Vencido',
+  dismissed: 'Descartado',
+  unknown: 'Sin datos suficientes',
+};
+
+export const PROFESSIONAL_VERIFICATION_STATUSES = {
+  NOT_SUBMITTED: 'not_submitted',
+  PENDING: 'pending',
+  IN_REVIEW: 'in_review',
+  APPROVED: 'approved',
+  REJECTED: 'rejected',
+  RESUBMISSION_REQUIRED: 'resubmission_required',
+} as const;
+export type ProfessionalVerificationStatus =
+  (typeof PROFESSIONAL_VERIFICATION_STATUSES)[keyof typeof PROFESSIONAL_VERIFICATION_STATUSES];
+
+export const PROFESSIONAL_VERIFICATION_STATUS_LABELS: Record<
+  ProfessionalVerificationStatus,
+  string
+> = {
+  not_submitted: 'No enviado',
+  pending: 'Pendiente de revision',
+  in_review: 'En revision',
+  approved: 'Aprobado',
+  rejected: 'Rechazado',
+  resubmission_required: 'Requiere nueva documentacion',
+};
+
+export const AI_MESSAGE_ROLES = {
+  USER: 'user',
+  ASSISTANT: 'assistant',
+} as const;
+export type AIMessageRole =
+  (typeof AI_MESSAGE_ROLES)[keyof typeof AI_MESSAGE_ROLES];
+
+export const AI_DRAFT_STATUSES = {
+  PENDING: 'pending',
+  CONFIRMED: 'confirmed',
+  CANCELLED: 'cancelled',
+} as const;
+export type AIDraftStatus =
+  (typeof AI_DRAFT_STATUSES)[keyof typeof AI_DRAFT_STATUSES];
+
+export const MAINTENANCE_TYPE_ICONS: Record<MaintenanceType, string> = {
+  oil_change: 'water-outline',
+  oil_filter: 'filter-outline',
+  air_filter: 'leaf-outline',
+  fuel_filter: 'flame-outline',
+  brakes: 'disc-outline',
+  tires: 'ellipse-outline',
+  battery: 'battery-charging-outline',
+  electrical: 'flash-outline',
+  spark_plugs: 'sparkles-outline',
+  coolant: 'snow-outline',
+  brake_fluid: 'water-outline',
+  engine: 'cog-outline',
+  transmission: 'git-branch-outline',
+  suspension: 'analytics-outline',
+  bodywork: 'hammer-outline',
+  diagnosis: 'pulse-outline',
+  general: 'build-outline',
+  other: 'ellipsis-horizontal-outline',
+};

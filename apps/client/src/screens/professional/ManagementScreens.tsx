@@ -8,12 +8,13 @@ import type {
   VerificationDocument,
   WeeklyScheduleDay,
 } from '@skillfinder/shared';
+import { PROFESSIONAL_VERIFICATION_STATUS_LABELS } from '@skillfinder/shared';
 import { useNavigation } from '@react-navigation/native';
 import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useEffect, useMemo, useState } from 'react';
 import { Image, Pressable, RefreshControl, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useAuth } from '../../auth/AuthContext';
-import { catalogApi, professionalsApi } from '../../api/services';
+import { catalogApi, professionalsApi, verificationApi } from '../../api/services';
 import MapView from '../../components/MapView';
 import type { LatLng } from '../../components/MapView.types';
 import {
@@ -57,6 +58,21 @@ const docTone = (
   if (status === 'APPROVED') return 'success';
   if (status === 'PENDING') return 'warning';
   if (status === 'REJECTED') return 'danger';
+  return 'neutral';
+};
+
+const verificationTone = (
+  status: string,
+): 'neutral' | 'primary' | 'success' | 'warning' | 'danger' => {
+  if (status === 'approved') return 'success';
+  if (status === 'rejected') return 'danger';
+  if (
+    status === 'pending' ||
+    status === 'in_review' ||
+    status === 'resubmission_required'
+  ) {
+    return 'warning';
+  }
   return 'neutral';
 };
 
@@ -435,10 +451,80 @@ export const ProExceptionsScreen: React.FC = () => {
 export const ProVerificationScreen: React.FC = () => {
   const { professionalProfile, refreshProfile } = useAuth();
   const documents = useAsync(() => professionalsApi.myDocuments(), []);
+  const verification = useAsync(() => verificationApi.me(), []);
   const [documentType, setDocumentType] = useState('INE');
   const [error, setError] = useState<string | null>(null);
   const [message, setMessage] = useState<string | null>(null);
   const [busy, setBusy] = useState(false);
+  const [businessBusy, setBusinessBusy] = useState(false);
+  const [proofBusy, setProofBusy] = useState(false);
+  const [submitBusy, setSubmitBusy] = useState(false);
+
+  const uploadBusinessPhoto = async () => {
+    setError(null);
+    setMessage(null);
+    try {
+      const asset = await pickImage();
+      if (!asset) return;
+      setBusinessBusy(true);
+      const form = imageFormData(asset, 'file');
+      await verificationApi.uploadPhoto(form);
+      setMessage('Foto del negocio enviada.');
+      await verification.reload();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusinessBusy(false);
+    }
+  };
+
+  const removeBusinessPhoto = async (index: number) => {
+    setError(null);
+    setMessage(null);
+    setBusinessBusy(true);
+    try {
+      await verificationApi.removePhoto(index);
+      await verification.reload();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusinessBusy(false);
+    }
+  };
+
+  const uploadProof = async () => {
+    setError(null);
+    setMessage(null);
+    try {
+      const asset = await pickImage();
+      if (!asset) return;
+      setProofBusy(true);
+      const form = imageFormData(asset, 'file');
+      await verificationApi.uploadProof(form);
+      setMessage('Comprobante privado enviado.');
+      await verification.reload();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setProofBusy(false);
+    }
+  };
+
+  const submitVerification = async () => {
+    setError(null);
+    setMessage(null);
+    setSubmitBusy(true);
+    try {
+      await verificationApi.submit();
+      setMessage('Verificacion enviada. Un administrador la revisara.');
+      await verification.reload();
+      await refreshProfile();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setSubmitBusy(false);
+    }
+  };
 
   const upload = async () => {
     setError(null);
@@ -460,6 +546,14 @@ export const ProVerificationScreen: React.FC = () => {
   };
 
   const status = professionalProfile?.verificationStatus ?? 'PENDING';
+  const canSubmitVerification = Boolean(
+    verification.data &&
+      verification.data.businessPhotoUrls.length > 0 &&
+      verification.data.proofDocumentUrl &&
+      ['not_submitted', 'rejected', 'resubmission_required'].includes(
+        verification.data.status,
+      ),
+  );
 
   return (
     <Screen scroll>
@@ -479,6 +573,110 @@ export const ProVerificationScreen: React.FC = () => {
               : 'Sube tu documento de identidad y licencia o respaldo profesional. La revision puede tardar hasta 48 horas.'}
         </Muted>
       </Card>
+
+      <SectionTitle>Verificacion del negocio</SectionTitle>
+      {verification.loading && !verification.data ? <LoadingView /> : null}
+      {verification.error ? (
+        <ErrorNotice
+          message={verification.error}
+          onRetry={() => void verification.reload()}
+        />
+      ) : null}
+      {verification.data ? (
+        <Card style={{ gap: spacing.sm }}>
+          <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text style={styles.bold}>Estado del expediente</Text>
+            <Badge
+              tone={verificationTone(verification.data.status)}
+              label={
+                PROFESSIONAL_VERIFICATION_STATUS_LABELS[
+                  verification.data.status
+                ] ?? verification.data.status
+              }
+            />
+          </Row>
+          <Muted>
+            Sube al menos una foto del negocio y un comprobante privado. Estos
+            archivos no se muestran publicamente.
+          </Muted>
+          {verification.data.businessPhotoUrls.length === 0 ? (
+            <Muted>Sin fotos del negocio.</Muted>
+          ) : (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: spacing.sm }}
+            >
+              {verification.data.businessPhotoUrls.map((url, index) => (
+                <View
+                  key={`${verification.data!.id}-photo-${index}`}
+                  style={{ gap: spacing.xs }}
+                >
+                  <Image source={{ uri: url }} style={styles.verificationPhoto} />
+                  <Button
+                    title="Quitar"
+                    small
+                    variant="danger"
+                    loading={businessBusy}
+                    onPress={() => void removeBusinessPhoto(index)}
+                  />
+                </View>
+              ))}
+            </ScrollView>
+          )}
+          <Button
+            title="Agregar foto del negocio"
+            icon="camera-outline"
+            variant="secondary"
+            loading={businessBusy}
+            onPress={() => void uploadBusinessPhoto()}
+          />
+          <Divider />
+          <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+            <Text style={styles.bold}>Comprobante privado</Text>
+            <Ionicons
+              name={
+                verification.data.proofDocumentUrl
+                  ? 'lock-closed-outline'
+                  : 'lock-open-outline'
+              }
+              size={16}
+              color={
+                verification.data.proofDocumentUrl
+                  ? colors.success
+                  : colors.textMuted
+              }
+            />
+          </Row>
+          <Text style={styles.small}>
+            {verification.data.proofDocumentName ??
+              'Sin comprobante adjunto.'}
+          </Text>
+          <Button
+            title="Subir comprobante"
+            icon="cloud-upload-outline"
+            variant="secondary"
+            loading={proofBusy}
+            onPress={() => void uploadProof()}
+          />
+          {verification.data.rejectionReason ? (
+            <Text style={styles.warning}>
+              {verification.data.rejectionReason}
+            </Text>
+          ) : null}
+          <Button
+            title="Enviar a revision"
+            loading={submitBusy}
+            disabled={!canSubmitVerification}
+            onPress={() => void submitVerification()}
+          />
+          <Muted>
+            {canSubmitVerification
+              ? 'Listo para enviar.'
+              : 'Necesitas al menos una foto y un comprobante para enviar.'}
+          </Muted>
+        </Card>
+      ) : null}
 
       {error ? <ErrorNotice message={error} /> : null}
       {message ? <InfoNotice text={message} /> : null}
@@ -743,6 +941,12 @@ const styles = StyleSheet.create({
     color: colors.danger,
     fontSize: 12,
     lineHeight: 18,
+  },
+  verificationPhoto: {
+    width: 150,
+    height: 110,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceAlt,
   },
   chips: {
     flexDirection: 'row',

@@ -4,7 +4,9 @@ export type ClientTabParamList = {
   Home: undefined;
   Search: undefined;
   MapTab: undefined;
+  Garage: undefined;
   MyBookings: undefined;
+  Assistant: undefined;
   Account: undefined;
 };
 
@@ -75,6 +77,13 @@ export type RootStackParamList = {
   AdminArea: undefined;
   AdminAudit: undefined;
   AdminMore: undefined;
+  VehicleForm: { id?: string } | undefined;
+  VehicleDetail: { id: string };
+  VehicleCapture: { id: string };
+  Vehicle3D: { id: string };
+  AssistantChat: { vehicleId: string; conversationId?: string };
+  MaintenanceForm: { vehicleId: string; recordId?: string };
+  AdminVerifications: undefined;
 };
 
 export type RootScreenProps<T extends keyof RootStackParamList> = {

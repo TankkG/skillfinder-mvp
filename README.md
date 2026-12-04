@@ -147,6 +147,250 @@ El PDF se guarda en `reports/`. El informe tecnico y las metricas disponibles se
 
 **Importante:** el comando `seed` agrega usuarios, reservas, calificaciones y eventos de auditoria ficticios en las cuatro categorias para que los dashboards se vean poblados al probarlos. No son participantes reales ni resultados del piloto. No ejecutes este seed sobre una base con datos reales del piloto.
 
+## Garaje digital, asistente IA, 3D y verificacion ampliada
+
+Modulo aditivo sobre la API y el cliente existentes. No reemplaza mapas,
+busqueda, calendario, reservas, perfiles ni calificaciones.
+
+### Que incluye
+
+- **Garaje del cliente**: alta/edicion/archivo de autos y motos, kilometraje con
+  confirmacion explicita si el valor es menor al registrado, placa y VIN
+  privados, fotos privadas y recordatorios.
+- **Cuatro vistas obligatorias**: frente, lado derecho, parte trasera y lado
+  izquierdo. Se permiten fotos adicionales. Sin las cuatro vistas no se puede
+  solicitar un modelo 3D.
+- **Mantenimiento**: historial confirmado, productos/repuestos, intervalos
+  opcionales indicados por el fabricante o el profesional, recordatorios por
+  fecha/kilometraje y propuestas de profesionales que el propietario debe
+  confirmar o rechazar.
+- **Asistente en espanol**: responde con reglas deterministas por defecto
+  (`AI_PROVIDER=rules`). No inventa intervalos universales ni fuentes: si no hay
+  busqueda web configurada, lo dice y no guarda nada. Los borradores de
+  mantenimiento quedan en el mensaje hasta que el usuario pulsa **Confirmar y
+  guardar**; nunca se guardan automaticamente.
+- **Modelo 3D**: adaptador de proveedor (`VEHICLE_3D_PROVIDER`). Incluye un
+  proveedor **gratuito** (`hunyuan3d`, Hugging Face, sin tarjeta ni API key) y un
+  contrato generico para servicios propios (`custom`). Requiere consentimiento
+  explicito antes de enviar fotos y un maximo de intentos por vehiculo. Con
+  `none` el modelo queda en estado `pending` con `providerConfigured=false`; no
+  se simula un modelo. El visor interactivo web usa `model-viewer` solo cuando
+  existe un modelo real; en nativo se muestra la vista previa del proveedor o un
+  aviso. El propietario revisa el resultado y puede confirmarlo o rechazarlo; los
+  modelos se conservan solo durante `VEHICLE_3D_RETENTION_DAYS`.
+- **Verificacion profesional ampliada**: fotos del negocio y comprobante privado
+  (`ProfessionalVerification`), envio a revision y revision administrativa. Al
+  aprobar se sincroniza `ProfessionalProfile.verificationStatus=APPROVED` y el
+  perfil se vuelve visible. La verificacion documental anterior sigue activa.
+
+### Privacidad y reglas del servidor
+
+- Placa, VIN, fotos, comprobantes y documentos se sirven solo mediante enlaces
+  firmados de corta duracion (`ASSET_URL_TTL_SECONDS`), no como archivos
+  publicos.
+- El profesional ve unicamente los datos que el cliente autoriza al reservar
+  (`sharePhotos`, `shareMileage`, `sharePlate`, `shareMaintenance`). No accede al
+  historial privado completo sin consentimiento.
+- El cliente ve siempre sus propios datos. Un administrador puede revisar
+  expedientes para moderacion.
+- Las reservas guardan una instantanea del vehiculo y los permisos de uso; los
+  cambios posteriores del vehiculo no alteran la reserva.
+- Toda propuesta de mantenimiento de un profesional nace como
+  `pending_owner_confirmation`; solo el propietario puede convertirla en
+  `confirmed` o rechazarla.
+
+### Variables de entorno nuevas
+
+Ver `.env.example` y `apps/api/.env.example`. Ninguna clave de proveedor debe
+estar en el cliente.
+
+| Variable | Valores | Efecto |
+|---|---|---|
+| `ASSET_URL_TTL_SECONDS` | 60-3600 | Duracion de enlaces firmados privados |
+| `MAX_VEHICLE_PHOTOS` | 4-40 | Limite de fotos por vehiculo |
+| `AI_PROVIDER` | `rules` / `openai_compatible` | Motor del asistente |
+| `AI_API_KEY`, `AI_BASE_URL`, `AI_MODEL` | segun proveedor | Credenciales LLM |
+| `WEB_SEARCH_PROVIDER` | `none` / `custom` | Fuentes verificables |
+| `WEB_SEARCH_API_KEY`, `WEB_SEARCH_BASE_URL` | segun proveedor | Credenciales de busqueda |
+| `WEB_SEARCH_MAX_RESULTS` | 1-10 | Maximo de fuentes citadas (por defecto 5) |
+| `VEHICLE_3D_PROVIDER` | `none` / `custom` / `hunyuan3d` | Reconstruccion 3D |
+| `VEHICLE_3D_API_KEY`, `VEHICLE_3D_API_URL` | segun proveedor | Credenciales 3D (en `hunyuan3d` la key es opcional) |
+| `VEHICLE_3D_STEPS` | 1-100 | Pasos de generacion del proveedor gratuito (por defecto 10) |
+| `VEHICLE_3D_OCTREE_RESOLUTION` | 16-512 | Detalle de malla del proveedor gratuito (por defecto 256) |
+| `VEHICLE_3D_TIMEOUT_MS` | 30000-1800000 | Tiempo maximo de espera del proveedor gratuito |
+| `VEHICLE_3D_MAX_ATTEMPTS` | 1-20 | Intentos de generacion por vehiculo |
+| `VEHICLE_3D_RETENTION_DAYS` | 1-3650 | Dias que se conserva un modelo generado |
+| `VEHICLE_IDENTIFICATION_PROVIDER` | `none` / `custom` | Identificacion por fotos |
+| `VEHICLE_IDENTIFICATION_API_KEY`, `VEHICLE_IDENTIFICATION_API_URL` | segun proveedor | Credenciales de identificacion |
+| `VEHICLE_PLATE_OCR_PROVIDER` | `none` / `custom` | Lectura automatica de placa |
+| `VEHICLE_PLATE_OCR_API_KEY`, `VEHICLE_PLATE_OCR_API_URL` | segun proveedor | Credenciales OCR |
+
+Con la configuracion por defecto (`rules`, `none`, `none`, `none`, `none`) todo
+el modulo funciona sin credenciales externas, mostrando estados pendientes en
+lugar de resultados falsos. Los archivos `.env.example` ya activan el proveedor
+3D gratuito (`VEHICLE_3D_PROVIDER=hunyuan3d`).
+
+### Reconstruccion 3D gratuita (Hunyuan3D)
+
+No necesitas tarjeta ni API key. El adaptador usa el Space publico
+[`tencent/Hunyuan3D-2mv`](https://huggingface.co/spaces/tencent/Hunyuan3D-2mv) de
+Hugging Face, que recibe de 1 a 4 vistas y devuelve un archivo GLB.
+
+```env
+VEHICLE_3D_PROVIDER=hunyuan3d
+VEHICLE_3D_API_URL=https://tencent-hunyuan3d-2mv.hf.space
+VEHICLE_3D_API_KEY=
+```
+
+Pasos:
+
+1. Guarda esas variables en `.env` (raiz) o `apps/api/.env` y reinicia la API
+   con `npm run dev:api`.
+2. En la app web sube las cuatro vistas obligatorias del vehiculo.
+3. En **Modelo 3D** marca el consentimiento y pulsa **Solicitar modelo 3D**.
+4. La API sube las fotos al Space, espera el resultado, descarga el `.glb` y lo
+   guarda en `uploads/private` con enlace firmado. La vista se actualiza sola
+   cada 8 segundos mientras el estado sea `processing`.
+5. Cuando termina, el visor web (`model-viewer`) muestra el modelo y puedes
+   **Confirmar** o **Rechazar** el resultado.
+
+Notas importantes:
+
+- Es un servicio **gratuito y comunitario**: puede tener cola de espera, cuota
+  temporal de GPU o caidas. Si falla, la app muestra el error real y no inventa
+  un modelo.
+- El resultado del proveedor gratuito es una **malla sin textura** (geometria).
+  La calidad depende de las fotos: usa buena luz, el vehiculo completo y las
+  cuatro vistas centradas.
+- Las fotos se envian a Hugging Face. Por eso el consentimiento explicito es
+  obligatorio antes de generar el modelo.
+- Opcional: define `VEHICLE_3D_API_KEY` con un token de Hugging Face para tener
+  mas cuota. No es obligatorio para el Space publico.
+- Si el Space deja de estar disponible, puedes apuntar `VEHICLE_3D_API_URL` a
+  otro Space compatible con la funcion `shape_generation` o usar
+  `VEHICLE_3D_PROVIDER=custom` con tu propio servicio.
+- Ajusta `VEHICLE_3D_STEPS` y `VEHICLE_3D_OCTREE_RESOLUTION` si quieres mas
+  detalle (mas lento) o menos detalle (mas rapido).
+
+### Contratos de proveedores externos
+
+Los adaptadores son genericos: cualquier servicio que cumpla estos contratos
+puede activarse cambiando las variables `*_PROVIDER=custom` y reiniciando la API.
+La API envia `Authorization: Bearer <API_KEY>`.
+
+- **LLM** (`AI_PROVIDER=openai_compatible`): compatible con `POST {AI_BASE_URL}/chat/completions`
+  y el formato OpenAI (`messages`, `model`, `response_format`).
+- **Busqueda web**: `POST {WEB_SEARCH_BASE_URL}/search`
+  con `{ query, maxResults, context }`; responde
+  `{ results: [{ title, url, organization, date, dataUsed }] }`.
+- **OCR de placa**: `POST {VEHICLE_PLATE_OCR_API_URL}/ocr/plate`
+  con `{ image: { data: <base64>, mimeType } }`; responde
+  `{ plate, rawText, confidence, notes }`.
+- **Identificacion**: `POST {VEHICLE_IDENTIFICATION_API_URL}/identify`
+  con `{ vehicleId, declared, images: [{ id, key, url, view, mimeType }] }`;
+  responde `{ make, model, type, color, year, confidence, notes }`.
+- **Reconstruccion 3D**: `POST {VEHICLE_3D_API_URL}/reconstruct`
+  con `{ vehicleId, images: [{ id, key, url, view, mimeType }] }`; responde
+  `{ jobId, status }`. Luego `GET {VEHICLE_3D_API_URL}/jobs/:jobId` responde
+  `{ status: 'ready', modelUrl, previewUrl, format: 'glb'|'gltf' }` o
+  `{ status: 'failed', message }`.
+
+`images[].url` es un enlace firmado temporal generado con `API_BASE_URL`; el
+proveedor debe poder alcanzar esa URL. En produccion configura `API_BASE_URL`
+con la direccion publica de la API. El `modelUrl` debe ser una URL `https`
+accesible desde el navegador (el visor web carga el GLB directamente).
+
+### Ejemplo con Gemini para el asistente
+
+Gemini expone un endpoint compatible con OpenAI, asi que el chatbot funciona sin
+cambiar codigo:
+
+```env
+AI_PROVIDER=openai_compatible
+AI_API_KEY=tu-api-key-de-gemini
+AI_BASE_URL=https://generativelanguage.googleapis.com/v1beta/openai
+AI_MODEL=gemini-4-hydrogen
+```
+
+Puedes listar los modelos disponibles para tu clave con:
+
+```bash
+curl https://generativelanguage.googleapis.com/v1beta/openai/models \
+  -H "Authorization: Bearer TU_API_KEY"
+```
+
+Importante: la API de Gemini **no genera mallas 3D** (`.glb`/`.gltf`) a partir de
+fotos de un vehiculo. Los modelos de mundo interactivo (Genie) generan video en
+tiempo real, no un modelo 3D editable de tu auto. Para la reconstruccion 3D usa
+el proveedor gratuito `hunyuan3d` descrito arriba, o un servicio especializado
+(Meshy, Tripo, Luma, COLMAP/OpenMVS) mediante `VEHICLE_3D_PROVIDER=custom`.
+
+### Flujo web del cliente
+
+- **Placa**: se puede escribir a mano o enviar una foto desde la camara del
+  navegador o la galeria. Si el OCR no esta configurado, la API responde
+  `providerConfigured=false` y no inventa caracteres; la foto queda guardada y
+  la placa se escribe manualmente. Cualquier lectura detectada debe revisarse y
+  guardarse con el boton **Guardar placa**.
+- **Identificacion por fotos**: la sugerencia (marca, modelo, ano, color, tipo)
+  se muestra con su nivel de confianza y solo se aplica si el propietario pulsa
+  **Aplicar datos sugeridos**. Sin proveedor se informa que no esta configurada.
+- **Captura de vistas**: cada vista obligatoria y adicional tiene guia de
+  encuadre y botones **Camara** / **Galeria**. En web la camara usa la API del
+  navegador; si no esta disponible, se usa la galeria.
+- **Modelo 3D**: antes de solicitar el modelo se debe marcar el consentimiento
+  de envio de fotos a un proveedor externo. Se muestran intentos, fecha de
+  retencion y estado; mientras el proveedor trabaja, la vista se actualiza sola
+  cada 8 segundos. Con `hunyuan3d` el resultado es una malla sin textura y, al
+  terminar, el propietario puede **Confirmar** o **Rechazar** el resultado; queda
+  registrado en auditoria.
+- **Asistente**: preguntas sugeridas, indicador de escritura, fuentes
+  cliqueables, edicion del borrador antes de confirmar y eliminacion de la
+  conversacion (sin borrar mantenimientos ya confirmados).
+
+### Endpoints principales
+
+- `GET/POST /api/vehicles`, `GET/PATCH/DELETE /api/vehicles/:id`
+- `PATCH /api/vehicles/:id/mileage`, `POST /api/vehicles/:id/plate`
+- `POST /api/vehicles/:id/photos`, `DELETE /api/vehicles/media/:mediaId`
+- `POST /api/vehicles/:id/plate/ocr` (foto de placa, requiere proveedor OCR)
+- `POST/GET /api/vehicles/:id/3d-model`, `POST /api/vehicles/:id/3d-model/confirm`
+- `POST /api/vehicles/:id/identify`
+- `GET/POST /api/vehicles/:id/maintenance`
+- `GET /api/vehicles/:id/recommendations`, `GET /api/vehicles/:id/reminders`
+- `POST /api/vehicles/maintenance/:recordId/confirm|reject`
+- `GET/POST /api/assistant/vehicles/:id/conversations`
+- `GET /api/assistant/vehicles/:id/suggestions`
+- `GET/DELETE /api/assistant/conversations/:conversationId`
+- `POST /api/assistant/conversations/:conversationId/messages`
+- `PATCH /api/assistant/messages/:messageId/draft`
+- `POST /api/assistant/messages/:messageId/confirm|cancel`
+- `GET/POST /api/professional-verifications/me/...`
+- `GET/PATCH /api/admin/professional-verifications`
+- `POST /api/bookings/:id/maintenance-proposals`
+
+### Pruebas del modulo
+
+`apps/api/src/services/garage.test.ts` cubre:
+
+- acceso a vehiculo ajeno (403),
+- confirmacion explicita para kilometraje menor,
+- borrador del asistente sin guardado hasta confirmar,
+- edicion de borrador pendiente y borrado de conversacion sin tocar el historial,
+- asistente sin intervalos ni fuentes inventadas,
+- preguntas sugeridas basadas solo en datos reales del vehiculo,
+- exigencia de las cuatro vistas, consentimiento y estado 3D pendiente sin simular,
+- OCR de placa e identificacion por fotos sin proveedor: no inventan datos,
+- busqueda web sin proveedor: devuelve lista vacia,
+- recordatorios solo desde intervalos indicados,
+- propuesta profesional pendiente y confirmacion/rechazo por el dueno,
+- respeto de los datos compartidos en una reserva,
+- verificacion del negocio con documentos privados y sincronizacion del perfil.
+
+```bash
+npm run test:api
+```
+
 ## Pruebas
 
 ```bash

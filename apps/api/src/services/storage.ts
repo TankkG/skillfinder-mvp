@@ -22,12 +22,95 @@ const extensionFor = (mimetype: string): string => {
       return '.jpg';
     case 'image/png':
       return '.png';
+    case 'image/webp':
+      return '.webp';
     case 'application/pdf':
       return '.pdf';
     default:
       return '';
   }
 };
+
+const allowedImageMimeTypes = ['image/jpeg', 'image/png', 'image/webp'];
+
+const sniffImageMime = (buffer: Buffer): string | null => {
+  if (buffer.length >= 3 && buffer[0] === 0xff && buffer[1] === 0xd8 && buffer[2] === 0xff) {
+    return 'image/jpeg';
+  }
+  if (
+    buffer.length >= 8 &&
+    buffer[0] === 0x89 &&
+    buffer[1] === 0x50 &&
+    buffer[2] === 0x4e &&
+    buffer[3] === 0x47 &&
+    buffer[4] === 0x0d &&
+    buffer[5] === 0x0a &&
+    buffer[6] === 0x1a &&
+    buffer[7] === 0x0a
+  ) {
+    return 'image/png';
+  }
+  if (
+    buffer.length >= 12 &&
+    buffer.subarray(0, 4).toString('ascii') === 'RIFF' &&
+    buffer.subarray(8, 12).toString('ascii') === 'WEBP'
+  ) {
+    return 'image/webp';
+  }
+  return null;
+};
+
+/**
+ * Verifica la firma real del archivo y no solo el MIME declarado por el
+ * navegador. Borra el archivo si no es una imagen permitida.
+ */
+export const assertUploadedImage = async (file: {
+  path: string;
+  filename: string;
+  mimetype: string;
+}): Promise<void> => {
+  let buffer: Buffer;
+  try {
+    const handle = await fs.promises.open(file.path, 'r');
+    try {
+      const stat = await handle.stat();
+      const length = Math.min(stat.size, 64);
+      buffer = Buffer.alloc(length);
+      await handle.read(buffer, 0, length, 0);
+    } finally {
+      await handle.close();
+    }
+  } catch {
+    throw ApiError.badRequest('No se pudo leer la imagen recibida.');
+  }
+  const detected = sniffImageMime(buffer);
+  if (!detected) {
+    await removePrivateFile(file.filename);
+    throw ApiError.badRequest(
+      'El archivo no es una imagen JPEG, PNG o WebP valida.',
+    );
+  }
+  if (!allowedImageMimeTypes.includes(file.mimetype)) {
+    await removePrivateFile(file.filename);
+    throw ApiError.badRequest(
+      'Formato no permitido. Utiliza imagenes JPEG, PNG o WebP.',
+    );
+  }
+  if (detected !== file.mimetype) {
+    await removePrivateFile(file.filename);
+    throw ApiError.badRequest(
+      'El contenido de la imagen no coincide con el formato declarado.',
+    );
+  }
+};
+
+export const removePrivateFile = async (filename: string): Promise<void> => {
+  if (!filename) return;
+  const resolved = path.resolve(privateDir, filename);
+  if (!resolved.startsWith(path.resolve(privateDir))) return;
+  await fs.promises.rm(resolved, { force: true }).catch(() => undefined);
+};
+
 
 const buildStorage = (destination: string) =>
   multer.diskStorage({
@@ -39,10 +122,10 @@ const buildStorage = (destination: string) =>
   });
 
 const imageFilter: multer.Options['fileFilter'] = (_req, file, cb) => {
-  if (!['image/jpeg', 'image/png'].includes(file.mimetype)) {
+  if (!allowedImageMimeTypes.includes(file.mimetype)) {
     cb(
       ApiError.badRequest(
-        'Formato no permitido. Utiliza imagenes JPEG o PNG.',
+        'Formato no permitido. Utiliza imagenes JPEG, PNG o WebP.',
       ),
     );
     return;
@@ -78,6 +161,12 @@ export const uploadPrivateDocument = multer({
   storage: buildStorage(privateDir),
   limits: { fileSize: 10 * 1024 * 1024 },
   fileFilter: documentFilter,
+});
+
+export const uploadPrivateImage = multer({
+  storage: buildStorage(privateDir),
+  limits: { fileSize: 8 * 1024 * 1024 },
+  fileFilter: imageFilter,
 });
 
 export const publicUrlFor = (filename: string): string =>

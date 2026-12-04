@@ -5,6 +5,7 @@ import { Platform } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ClientHomeScreen, MapScreen, ProfessionalListScreen } from '../screens/client/DiscoveryScreens';
 import { BookingListScreen } from '../screens/client/BookingScreens';
+import { AssistantHomeScreen, GarageListScreen } from '../screens/client/GarageScreens';
 import { ProfileScreen } from '../screens/common/AccountScreens';
 import { colors } from '../theme';
 import type { ClientTabParamList } from './types';
@@ -61,6 +62,16 @@ export const ClientTabs: React.FC = () => {
       name="MapTab"
       component={MapScreen}
       options={{ title: 'Mapa', tabBarIcon: icon('map-outline') }}
+    />
+    <Tab.Screen
+      name="Garage"
+      component={GarageListScreen}
+      options={{ title: 'Garaje', tabBarIcon: icon('car-sport-outline') }}
+    />
+    <Tab.Screen
+      name="Assistant"
+      component={AssistantHomeScreen}
+      options={{ title: 'Asistente', tabBarIcon: icon('chatbubbles-outline') }}
     />
     <Tab.Screen
       name="MyBookings"

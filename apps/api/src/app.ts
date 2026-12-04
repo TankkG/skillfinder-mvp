@@ -20,6 +20,9 @@ import reportRoutes from './routes/reports';
 import catalogRoutes from './routes/catalog';
 import adminRoutes from './routes/admin';
 import systemRoutes from './routes/system';
+import vehicleRoutes from './routes/vehicles';
+import assistantRoutes from './routes/assistant';
+import professionalVerificationRoutes from './routes/professionalVerifications';
 
 const app = express();
 
@@ -83,6 +86,9 @@ app.use('/api/reviews', reviewRoutes);
 app.use('/api/notifications', notificationRoutes);
 app.use('/api/favorites', favoriteRoutes);
 app.use('/api/reports', reportRoutes);
+app.use('/api/vehicles', vehicleRoutes);
+app.use('/api/assistant', assistantRoutes);
+app.use('/api/professional-verifications', professionalVerificationRoutes);
 app.use('/api', catalogRoutes);
 app.use('/api/admin', adminRoutes);
 

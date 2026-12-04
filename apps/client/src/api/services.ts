@@ -1,15 +1,21 @@
 import type {
+  AIConversation,
   AuthResult,
   AvailabilityResponse,
   Booking,
   BookingMessage,
+  MaintenanceRecord,
   Notification,
   Paginated,
   ProfessionalProfile,
   ProfessionalService,
+  ProfessionalVerification,
   PublicUser,
   Review,
   ServiceCategory,
+  Vehicle,
+  Vehicle3DModel,
+  VehiclePhoto,
   VerificationChannel,
   VerificationRequestResult,
   WeeklyLeaderboard,
@@ -24,18 +30,36 @@ import type {
   AdminReportRow,
   AdminReviewRow,
   AdminUserRow,
+  AssistantCancelResponse,
+  AssistantConfirmResponse,
+  AssistantDraftUpdatePayload,
+  AssistantDraftUpdateResponse,
+  AssistantSendResponse,
+  AssistantSuggestionListResponse,
   AuditLogRow,
   BookingPayload,
   BookingsOverview,
   CategoryResponse,
   ContentListResponse,
   ContentResponse,
+  ConversationListResponse,
   CreateServicePayload,
+  CreateVehiclePayload,
   FaqResponse,
+  MaintenanceListResponse,
+  MaintenancePayload,
+  MaintenanceProposalResponse,
+  MaintenanceRecordResponse,
   MeResponse,
   NotificationList,
+  PlateOcrResponse,
   ProfessionalCalendarResponse,
+  RecommendationListResponse,
+  ReminderListResponse,
   ServiceAreaInfo,
+  UpdateVehiclePayload,
+  VehicleListResponse,
+  VerificationListResponse,
 } from './types';
 
 export interface LoginPayload {
@@ -247,6 +271,144 @@ export const bookingsApi = {
     api.post<{ message: BookingMessage }>(`/bookings/${id}/messages`, {
       message,
     }),
+  proposeMaintenance: (id: string, payload: MaintenancePayload) =>
+    api.post<MaintenanceProposalResponse>(
+      `/bookings/${id}/maintenance-proposals`,
+      payload,
+    ),
+};
+
+export const vehiclesApi = {
+  list: () => api.get<VehicleListResponse>('/vehicles'),
+  get: (id: string) => api.get<Vehicle>(`/vehicles/${id}`),
+  create: (payload: CreateVehiclePayload) =>
+    api.post<Vehicle>('/vehicles', payload),
+  update: (id: string, payload: UpdateVehiclePayload) =>
+    api.patch<Vehicle>(`/vehicles/${id}`, payload),
+  archive: (id: string) => api.delete<Vehicle>(`/vehicles/${id}`),
+  updateMileage: (
+    id: string,
+    mileage: number,
+    allowLowerMileage = false,
+  ) =>
+    api.patch<Vehicle>(`/vehicles/${id}/mileage`, {
+      mileage,
+      allowLowerMileage,
+    }),
+  setPlate: (id: string, plate: string, visibleInPublic = false) =>
+    api.post<Vehicle>(`/vehicles/${id}/plate`, { plate, visibleInPublic }),
+  ocrPlate: (id: string, form: FormData) =>
+    api.upload<PlateOcrResponse>(`/vehicles/${id}/plate/ocr`, form),
+  uploadPhoto: (id: string, form: FormData) =>
+    api.upload<VehiclePhoto>(`/vehicles/${id}/photos`, form),
+  deletePhoto: (mediaId: string) =>
+    api.delete<void>(`/vehicles/media/${mediaId}`),
+  request3D: (id: string) =>
+    api.post<Vehicle3DModel>(`/vehicles/${id}/3d-model`, { consent: true }),
+  get3D: (id: string) => api.get<Vehicle3DModel>(`/vehicles/${id}/3d-model`),
+  confirm3D: (
+    id: string,
+    decision: 'confirmed' | 'rejected',
+    note?: string,
+  ) =>
+    api.post<Vehicle3DModel>(`/vehicles/${id}/3d-model/confirm`, {
+      decision,
+      note,
+    }),
+  identify: (id: string) =>
+    api.post<import('@skillfinder/shared').VehicleIdentificationSuggestion>(
+      `/vehicles/${id}/identify`,
+    ),
+  maintenance: (id: string, includePending = false) =>
+    api.get<MaintenanceListResponse>(`/vehicles/${id}/maintenance`, {
+      includePending: includePending ? 'true' : undefined,
+    }),
+  createMaintenance: (id: string, payload: MaintenancePayload) =>
+    api.post<MaintenanceRecordResponse>(`/vehicles/${id}/maintenance`, payload),
+  updateMaintenance: (recordId: string, payload: Partial<MaintenancePayload>) =>
+    api.patch<MaintenanceRecordResponse>(
+      `/vehicles/maintenance/${recordId}`,
+      payload,
+    ),
+  cancelMaintenance: (recordId: string) =>
+    api.delete<MaintenanceRecord>(`/vehicles/maintenance/${recordId}`),
+  confirmProposal: (recordId: string) =>
+    api.post<MaintenanceRecordResponse>(
+      `/vehicles/maintenance/${recordId}/confirm`,
+    ),
+  rejectProposal: (recordId: string, reason?: string) =>
+    api.post<MaintenanceRecord>(`/vehicles/maintenance/${recordId}/reject`, {
+      reason,
+    }),
+  recommendations: (id: string) =>
+    api.get<RecommendationListResponse>(`/vehicles/${id}/recommendations`),
+  dismissRecommendation: (recommendationId: string) =>
+    api.post<import('@skillfinder/shared').MaintenanceRecommendation>(
+      `/vehicles/recommendations/${recommendationId}/dismiss`,
+    ),
+  reminders: (id: string) =>
+    api.get<ReminderListResponse>(`/vehicles/${id}/reminders`),
+};
+
+export const assistantApi = {
+  conversations: (vehicleId: string) =>
+    api.get<ConversationListResponse>(
+      `/assistant/vehicles/${vehicleId}/conversations`,
+    ),
+  createConversation: (vehicleId: string, title?: string) =>
+    api.post<AIConversation>(
+      `/assistant/vehicles/${vehicleId}/conversations`,
+      { title },
+    ),
+  conversation: (conversationId: string) =>
+    api.get<AIConversation>(`/assistant/conversations/${conversationId}`),
+  deleteConversation: (conversationId: string) =>
+    api.delete<{ id: string }>(
+      `/assistant/conversations/${conversationId}`,
+    ),
+  suggestions: (vehicleId: string) =>
+    api.get<AssistantSuggestionListResponse>(
+      `/assistant/vehicles/${vehicleId}/suggestions`,
+    ),
+  send: (conversationId: string, content: string) =>
+    api.post<AssistantSendResponse>(
+      `/assistant/conversations/${conversationId}/messages`,
+      { content },
+    ),
+  updateDraft: (messageId: string, payload: AssistantDraftUpdatePayload) =>
+    api.patch<AssistantDraftUpdateResponse>(
+      `/assistant/messages/${messageId}/draft`,
+      payload,
+    ),
+  confirm: (messageId: string) =>
+    api.post<AssistantConfirmResponse>(
+      `/assistant/messages/${messageId}/confirm`,
+    ),
+  cancel: (messageId: string) =>
+    api.post<AssistantCancelResponse>(
+      `/assistant/messages/${messageId}/cancel`,
+    ),
+};
+
+export const verificationApi = {
+  me: () =>
+    api.get<ProfessionalVerification>('/professional-verifications/me'),
+  uploadPhoto: (form: FormData) =>
+    api.upload<ProfessionalVerification>(
+      '/professional-verifications/me/photos',
+      form,
+    ),
+  removePhoto: (index: number) =>
+    api.delete<ProfessionalVerification>(
+      `/professional-verifications/me/photos/${index}`,
+    ),
+  uploadProof: (form: FormData) =>
+    api.upload<ProfessionalVerification>(
+      '/professional-verifications/me/proof',
+      form,
+    ),
+  submit: () =>
+    api.post<ProfessionalVerification>('/professional-verifications/me/submit'),
 };
 
 export const notificationsApi = {
@@ -391,5 +553,21 @@ export const adminApi = {
     }>,
   ) => api.patch<ContentResponse>(`/admin/content/${id}`, payload),
   deleteContent: (id: string) => api.delete<void>(`/admin/content/${id}`),
+  verifications: (status?: string) =>
+    api.get<VerificationListResponse>('/admin/professional-verifications', {
+      status,
+      pageSize: 50,
+    }),
+  reviewVerification: (
+    id: string,
+    payload: {
+      status: 'approved' | 'rejected' | 'resubmission_required' | 'in_review';
+      reason?: string;
+    },
+  ) =>
+    api.patch<ProfessionalVerification>(
+      `/admin/professional-verifications/${id}`,
+      payload,
+    ),
 };
 

@@ -27,6 +27,14 @@ import {
 import { requireAuth, requireRole } from '../middlewares/auth';
 import { validate } from '../middlewares/validate';
 import {
+  listVerificationsAdmin,
+  reviewVerificationHandler,
+} from '../controllers/professionalVerificationController';
+import {
+  verificationReviewSchema,
+  verificationStatusQuerySchema,
+} from '../validators/professionalVerification';
+import {
   adminListQuerySchema,
   auditListQuerySchema,
   categoryCreateSchema,
@@ -86,6 +94,17 @@ router.patch(
   '/documents/:id',
   validate({ params: idParamsSchema, body: documentReviewSchema }),
   reviewDocument,
+);
+
+router.get(
+  '/professional-verifications',
+  validate({ query: verificationStatusQuerySchema }),
+  listVerificationsAdmin,
+);
+router.patch(
+  '/professional-verifications/:id',
+  validate({ params: idParamsSchema, body: verificationReviewSchema }),
+  reviewVerificationHandler,
 );
 
 router.get(

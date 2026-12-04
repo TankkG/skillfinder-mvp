@@ -5,6 +5,7 @@ import {
   cancelBookingHandler,
   completeBookingHandler,
   createBookingHandler,
+  createMaintenanceProposalHandler,
   getBooking,
   listBookingMessages,
   listMyBookings,
@@ -26,6 +27,7 @@ import {
   rejectBookingSchema,
   sendBookingMessageSchema,
 } from '../validators/bookings';
+import { maintenanceBodySchema } from '../validators/vehicles';
 
 const router = Router();
 
@@ -109,6 +111,17 @@ router.patch(
   requireRole('PROFESSIONAL'),
   validate({ params: bookingIdParamsSchema, body: cancelBookingSchema }),
   noShowHandler,
+);
+router.post(
+  '/:id/maintenance-proposals',
+  requireAuth,
+  requireRole('PROFESSIONAL'),
+  writeLimiter,
+  validate({
+    params: bookingIdParamsSchema,
+    body: maintenanceBodySchema,
+  }),
+  createMaintenanceProposalHandler,
 );
 router.post(
   '/:id/reviews',

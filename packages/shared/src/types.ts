@@ -1,14 +1,24 @@
 import type {
+  AIDraftStatus,
+  AIMessageRole,
   BookingStatus,
   ContentKind,
   DayStatus,
   DocumentStatus,
   ExceptionType,
+  MaintenanceRecommendationStatus,
+  MaintenanceStatus,
+  MaintenanceType,
   ModerationStatus,
+  ProfessionalVerificationStatus,
   ReviewDirection,
   Role,
   ServiceLocationType,
   UserStatus,
+  Vehicle3DStatus,
+  VehiclePhotoView,
+  VehicleStatus,
+  VehicleType,
   VerificationChannel,
   VerificationStatus,
 } from './constants';
@@ -171,6 +181,10 @@ export interface Booking {
   myReview?: Review | null;
   customerRatingSummary?: RatingSummary;
   professionalRatingSummary?: RatingSummary;
+  vehicleId?: string | null;
+  vehicle?: BookingVehicleSummary | null;
+  vehicleSharing?: BookingVehicleSharing | null;
+  pendingMaintenanceProposal?: MaintenanceRecord | null;
 }
 
 export interface BookingMessage {
@@ -309,4 +323,260 @@ export interface ProfessionalRegistrationPayload {
   specialties: string[];
   location: { latitude: number; longitude: number };
   offersHomeService?: boolean;
+}
+
+/* ------------------------------------------------------------------------- */
+/* Garaje digital, mantenimiento, IA y verificacion de negocio                */
+/* ------------------------------------------------------------------------- */
+
+export interface VehiclePhoto {
+  id: string;
+  view: VehiclePhotoView;
+  url: string;
+  mimeType: string;
+  size: number;
+  isPrimary: boolean;
+  createdAt: string;
+}
+
+export interface Vehicle3DModel {
+  id: string;
+  vehicleId: string;
+  provider: string;
+  providerJobId?: string | null;
+  modelUrl?: string | null;
+  previewUrl?: string | null;
+  format: 'glb' | 'gltf';
+  status: Vehicle3DStatus;
+  providerConfigured: boolean;
+  message?: string | null;
+  consentAcceptedAt?: string | null;
+  attemptCount: number;
+  lastAttemptAt?: string | null;
+  ownerConfirmedAt?: string | null;
+  ownerRejectedAt?: string | null;
+  ownerNote?: string | null;
+  retentionUntil?: string | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MaintenanceProduct {
+  name: string;
+  brand?: string | null;
+  model?: string | null;
+  specification?: string | null;
+  quantity?: string | null;
+}
+
+export interface MaintenancePart {
+  name: string;
+  brand?: string | null;
+  reference?: string | null;
+  quantity?: string | null;
+}
+
+export interface SourceReference {
+  name: string;
+  organization?: string | null;
+  title: string;
+  url?: string | null;
+  date?: string | null;
+  dataUsed?: string | null;
+  appliesToVehicle?: boolean;
+}
+
+export interface MaintenanceRecommendation {
+  id: string;
+  vehicleId: string;
+  maintenanceRecordId?: string | null;
+  recommendationType: 'date' | 'mileage' | 'both';
+  targetDate?: string | null;
+  targetMileage?: number | null;
+  sourceReferences: SourceReference[];
+  conditions?: string;
+  confidence: 'high' | 'medium' | 'low' | 'unknown';
+  status: MaintenanceRecommendationStatus;
+  remainingKm?: number | null;
+  createdAt: string;
+}
+
+export interface MaintenanceRecord {
+  id: string;
+  vehicleId: string;
+  createdBy: string;
+  createdByName?: string;
+  confirmedByOwnerAt?: string | null;
+  bookingId?: string | null;
+  professionalId?: string | null;
+  type: MaintenanceType;
+  description: string;
+  performedAt: string;
+  mileageAtService?: number | null;
+  products: MaintenanceProduct[];
+  parts: MaintenancePart[];
+  nextIntervalKm?: number | null;
+  nextIntervalMonths?: number | null;
+  status: MaintenanceStatus;
+  recommendation?: MaintenanceRecommendation | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface MaintenanceDraft {
+  type: MaintenanceType;
+  description: string;
+  performedAt: string;
+  mileageAtService?: number | null;
+  products: MaintenanceProduct[];
+  parts: MaintenancePart[];
+  nextIntervalKm?: number | null;
+  nextIntervalMonths?: number | null;
+  notes?: string | null;
+  source?: 'assistant' | 'manual' | 'professional';
+}
+
+export interface MaintenanceReminder {
+  recommendationId?: string;
+  maintenanceRecordId?: string | null;
+  label: string;
+  type: MaintenanceType | null;
+  recommendationType: 'date' | 'mileage' | 'both';
+  targetDate?: string | null;
+  targetMileage?: number | null;
+  remainingKm?: number | null;
+  remainingDays?: number | null;
+  status: MaintenanceRecommendationStatus;
+  source?: SourceReference[];
+}
+
+export interface VehicleSummary {
+  id: string;
+  ownerId: string;
+  type: VehicleType;
+  make: string;
+  model: string;
+  year?: number | null;
+  variant?: string | null;
+  color?: string | null;
+  plate?: string | null;
+  currentMileage?: number | null;
+  mileageUnit: string;
+  fuelType?: string | null;
+  engine?: string | null;
+  displacementCc?: number | null;
+  vin?: string | null;
+  status: VehicleStatus;
+  primaryPhotoUrl?: string | null;
+  photoCount: number;
+  requiredViewsComplete: boolean;
+  model3d?: Vehicle3DModel | null;
+  nextReminder?: MaintenanceReminder | null;
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface Vehicle extends VehicleSummary {
+  photos: VehiclePhoto[];
+  plateConfirmedAt?: string | null;
+  plateVisibleInPublic: boolean;
+  identificationSuggestion?: VehicleIdentificationSuggestion | null;
+}
+
+export interface VehicleIdentificationSuggestion {
+  available: boolean;
+  make?: string | null;
+  model?: string | null;
+  type?: VehicleType | null;
+  color?: string | null;
+  year?: number | null;
+  confidence: 'high' | 'medium' | 'low' | 'unknown';
+  notes?: string | null;
+  providerConfigured?: boolean;
+}
+
+export interface PlateOcrResult {
+  available: boolean;
+  plate?: string | null;
+  rawText?: string | null;
+  confidence: 'high' | 'medium' | 'low' | 'unknown';
+  notes?: string | null;
+  providerConfigured: boolean;
+  photo?: VehiclePhoto | null;
+}
+
+export interface AssistantSuggestedQuestion {
+  id: string;
+  text: string;
+  kind: 'log' | 'interval' | 'symptom' | 'cost' | 'general';
+}
+
+export interface AssistantMessage {
+  id: string;
+  conversationId: string;
+  role: AIMessageRole;
+  content: string;
+  draft?: MaintenanceDraft | null;
+  draftStatus?: AIDraftStatus | null;
+  draftRecordId?: string | null;
+  sources: SourceReference[];
+  safety?: string | null;
+  createdAt: string;
+}
+
+export interface AIConversationSummary {
+  id: string;
+  vehicleId: string;
+  title: string;
+  lastMessage?: string | null;
+  messageCount: number;
+  updatedAt: string;
+}
+
+export interface AIConversation {
+  id: string;
+  vehicleId: string;
+  title: string;
+  messages: AssistantMessage[];
+  createdAt: string;
+  updatedAt: string;
+}
+
+export interface BookingVehicleSharing {
+  sharePhotos: boolean;
+  shareMileage: boolean;
+  sharePlate: boolean;
+  shareMaintenance: boolean;
+  shareModel3d: boolean;
+  reason?: string | null;
+}
+
+export interface BookingVehicleSummary {
+  id: string;
+  type: VehicleType;
+  make: string;
+  model: string;
+  year?: number | null;
+  color?: string | null;
+  mileage?: number | null;
+  plate?: string | null;
+  photoUrl?: string | null;
+  modelUrl?: string | null;
+  modelStatus?: Vehicle3DStatus | null;
+  reason?: string | null;
+  sharedMaintenance?: MaintenanceRecord[];
+}
+
+export interface ProfessionalVerification {
+  id: string;
+  professionalId: string;
+  businessPhotoUrls: string[];
+  proofDocumentUrl?: string | null;
+  proofDocumentName?: string | null;
+  status: ProfessionalVerificationStatus;
+  rejectionReason?: string | null;
+  reviewedAt?: string | null;
+  submittedAt?: string | null;
+  createdAt: string;
+  updatedAt: string;
 }

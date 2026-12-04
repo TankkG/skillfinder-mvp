@@ -36,6 +36,15 @@ import {
   ReviewFormScreen,
 } from '../screens/client/BookingScreens';
 import {
+  AssistantChatScreen,
+  GarageListScreen,
+  MaintenanceFormScreen,
+  Vehicle3DScreen,
+  VehicleCaptureScreen,
+  VehicleDetailScreen,
+  VehicleFormScreen,
+} from '../screens/client/GarageScreens';
+import {
   AccountVerificationScreen,
   HelpScreen,
   NotificationsScreen,
@@ -71,6 +80,7 @@ import {
   AdminReportsScreen,
   AdminReviewsScreen,
 } from '../screens/admin/AdminConfigScreens';
+import { AdminVerificationsScreen } from '../screens/admin/AdminVerificationScreens';
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 const navTheme: Theme = {
@@ -193,6 +203,38 @@ export default function RootNavigator() {
               name="BookingDetail"
               component={BookingDetailScreen}
               options={{ title: 'Detalle de reserva' }}
+            />
+            <Stack.Screen
+              name="VehicleForm"
+              component={VehicleFormScreen}
+              options={({ route }) => ({
+                title: route.params?.id ? 'Editar vehiculo' : 'Nuevo vehiculo',
+              })}
+            />
+            <Stack.Screen
+              name="VehicleDetail"
+              component={VehicleDetailScreen}
+              options={{ title: 'Mi vehiculo' }}
+            />
+            <Stack.Screen
+              name="VehicleCapture"
+              component={VehicleCaptureScreen}
+              options={{ title: 'Fotos del vehiculo' }}
+            />
+            <Stack.Screen
+              name="Vehicle3D"
+              component={Vehicle3DScreen}
+              options={{ title: 'Modelo 3D' }}
+            />
+            <Stack.Screen
+              name="AssistantChat"
+              component={AssistantChatScreen}
+              options={{ title: 'Asistente' }}
+            />
+            <Stack.Screen
+              name="MaintenanceForm"
+              component={MaintenanceFormScreen}
+              options={{ title: 'Mantenimiento' }}
             />
             <Stack.Screen
               name="ReviewForm"
@@ -323,6 +365,11 @@ export default function RootNavigator() {
               name="AdminMore"
               component={AdminMoreScreen}
               options={{ title: 'Administracion' }}
+            />
+            <Stack.Screen
+              name="AdminVerifications"
+              component={AdminVerificationsScreen}
+              options={{ title: 'Verificaciones de negocio' }}
             />
           </>
         )}

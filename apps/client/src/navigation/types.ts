@@ -21,6 +21,7 @@ export type ProfessionalTabParamList = {
 export type AdminTabParamList = {
   Dashboard: undefined;
   Professionals: undefined;
+  Metrics: undefined;
   Reports: undefined;
   More: undefined;
 };
@@ -81,6 +82,7 @@ export type RootStackParamList = {
   VehicleDetail: { id: string };
   VehicleCapture: { id: string };
   Vehicle3D: { id: string };
+  VehicleHistory: { id: string };
   AssistantChat: { vehicleId: string; conversationId?: string };
   MaintenanceForm: { vehicleId: string; recordId?: string };
   AdminVerifications: undefined;

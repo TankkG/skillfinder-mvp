@@ -25,6 +25,7 @@ import { api } from './client';
 import type {
   ActiveServiceAreaResponse,
   AdminDashboardResponse,
+  AdminMetricsResponse,
   AdminProfessionalDetail,
   AdminProfessionalRow,
   AdminReportRow,
@@ -445,6 +446,7 @@ export const reportsApi = {
 
 export const adminApi = {
   dashboard: () => api.get<AdminDashboardResponse>('/admin/dashboard'),
+  metrics: () => api.get<AdminMetricsResponse>('/admin/metrics/grafana'),
   pendingProfessionals: (page = 1) =>
     api.get<Paginated<ProfessionalProfile>>('/admin/professionals/pending', {
       page,

@@ -8,6 +8,7 @@ import {
   AdminProfessionalsScreen,
 } from '../screens/admin/AdminScreens';
 import { AdminMoreScreen, AdminReportsScreen } from '../screens/admin/AdminConfigScreens';
+import { AdminMetricsScreen } from '../screens/admin/AdminMetricsScreen';
 import { colors } from '../theme';
 import type { AdminTabParamList } from './types';
 
@@ -58,6 +59,11 @@ export const AdminTabs: React.FC = () => {
       name="Professionals"
       component={AdminProfessionalsScreen}
       options={{ title: 'Profesionales', tabBarIcon: icon('people-outline') }}
+    />
+    <Tab.Screen
+      name="Metrics"
+      component={AdminMetricsScreen}
+      options={{ title: 'Metricas', tabBarIcon: icon('analytics-outline') }}
     />
     <Tab.Screen
       name="Reports"

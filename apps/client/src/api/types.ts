@@ -115,6 +115,24 @@ export interface AdminDashboardResponse {
   distributionByCategory: Record<string, number>;
 }
 
+export interface AdminMetricsDashboard {
+  uid: string;
+  title: string;
+  description: string;
+  publicUid: string | null;
+  embedUrl: string | null;
+  viewUrl: string;
+  enabled: boolean;
+}
+
+export interface AdminMetricsResponse {
+  available: boolean;
+  internalUrl: string;
+  publicUrl: string;
+  error: string | null;
+  dashboards: AdminMetricsDashboard[];
+}
+
 export interface AuditLogRow {
   id: string;
   actorId: string | null;

@@ -31,6 +31,7 @@ import {
 import { paginated, parsePagination } from '../utils/pagination';
 import { notifyUser } from '../services/notifications';
 import { refreshRatingForReviewee } from '../services/reviews';
+import { getGrafanaMetrics } from '../services/grafana';
 import { resolvePrivateFile } from '../services/storage';
 import { writeAuditLog } from '../utils/audit';
 
@@ -842,4 +843,14 @@ export const deleteContent = asyncHandler(async (req, res) => {
     req,
   );
   res.json({ message: 'Contenido eliminado.' });
+});
+
+/**
+ * Devuelve los dashboards reales de Grafana con URLs publicas embebibles para
+ * el panel del administrador. Si Grafana no responde se devuelve available
+ * false con el error real, sin inventar datos.
+ */
+export const metricsGrafana = asyncHandler(async (_req, res) => {
+  const metrics = await getGrafanaMetrics();
+  res.json(metrics);
 });

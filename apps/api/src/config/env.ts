@@ -16,6 +16,11 @@ const envSchema = z.object({
   METRICS_BIND_ADDRESS: z.string().ip().default('0.0.0.0'),
   GRAFANA_METRICS_REFRESH_MS: z.coerce.number().int().min(5000).default(30000),
   GRAFANA_MIN_DISTRICT_RECORDS: z.coerce.number().int().min(1).default(5),
+  // Instancia de Grafana usada para embeber dashboards en el panel admin.
+  GRAFANA_INTERNAL_URL: z.string().default('http://127.0.0.1:3002'),
+  GRAFANA_PUBLIC_URL: z.string().default('http://localhost:3002'),
+  GRAFANA_EMBED_ADMIN_USER: z.string().default('admin'),
+  GRAFANA_EMBED_ADMIN_PASSWORD: z.string().default('admin'),
   API_BASE_URL: z.string().default('http://localhost:3000/api'),
   MONGODB_URI: z.string().default('mongodb://127.0.0.1:27017/skillfinder'),
   JWT_ACCESS_SECRET: z.string().min(8).default('dev-access-secret-change-me'),

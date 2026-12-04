@@ -165,6 +165,44 @@ describe('garaje digital, asistente y verificacion', () => {
     );
   });
 
+  it('calcula el proximo cambio de aceite con el intervalo realmente registrado', async () => {
+    const owner = await createClient('Dueno');
+    const vehicle = await createVehicle(String(owner._id), {
+      currentMileage: 10500,
+    });
+    await createOwnerRecord(String(owner._id), String(vehicle._id), {
+      type: 'oil_change',
+      description: 'Cambio de aceite sintetico 5W-30',
+      performedAt: '2026-01-10',
+      mileageAtService: 5000,
+      products: [
+        {
+          name: 'Aceite sintetico 5W-30',
+          brand: 'Mobil',
+        },
+      ],
+      nextIntervalKm: 10000,
+    });
+    const conversation = await createConversation(
+      String(owner._id),
+      String(vehicle._id),
+    );
+
+    const result = await sendAssistantMessage({
+      ownerId: String(owner._id),
+      conversationId: String(conversation._id),
+      content: '¿Cuando toca el proximo cambio de aceite?',
+    });
+
+    const content = result.assistantMessage.content;
+    expect(result.assistantMessage.draft).toBeNull();
+    expect(content).toContain('Mobil');
+    expect(content).toContain('proximo cambio');
+    expect(content).toMatch(/15[.\s]?000 km/);
+    expect(content).toMatch(/4[.\s]?500 km/);
+    expect(content.toLowerCase()).toContain('no es un intervalo universal');
+  });
+
   it('permite corregir un borrador pendiente y solo lo guarda al confirmar', async () => {
     const owner = await createClient('Dueno');
     const vehicle = await createVehicle(String(owner._id), {

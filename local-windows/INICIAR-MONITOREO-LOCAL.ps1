@@ -105,8 +105,11 @@ if (-not (Test-Path $GrafanaExtractDir)) {
 
 $PromExe = Join-Path $PromDir 'prometheus.exe'
 if (-not (Test-Path $PromExe)) { throw "No se encontro prometheus.exe en $PromDir" }
-$GrafanaExeItem = Get-ChildItem -Path $GrafanaExtractDir -Filter 'grafana-server.exe' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
-if (-not $GrafanaExeItem) { throw "No se encontro grafana-server.exe dentro de $GrafanaExtractDir" }
+$GrafanaExeItem = Get-ChildItem -Path $GrafanaExtractDir -Filter 'grafana.exe' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+if (-not $GrafanaExeItem) {
+  $GrafanaExeItem = Get-ChildItem -Path $GrafanaExtractDir -Filter 'grafana-server.exe' -Recurse -ErrorAction SilentlyContinue | Select-Object -First 1
+}
+if (-not $GrafanaExeItem) { throw "No se encontro grafana.exe dentro de $GrafanaExtractDir" }
 $GrafanaExe = $GrafanaExeItem.FullName
 $GrafanaHome = Split-Path $GrafanaExeItem.Directory.FullName -Parent
 
@@ -179,32 +182,81 @@ if (-not (Wait-Http 'http://127.0.0.1:9090/-/ready' 'Prometheus' 30)) {
   throw "Prometheus no respondio. Revisa $PromOut y $PromErr"
 }
 
-Write-Info 'Iniciando Grafana...'
+Write-Info 'Iniciando Grafana (instancia dedicada para el panel admin)...'
 $env:GF_PATHS_DATA = $GrafanaDataDir
 $env:GF_PATHS_LOGS = Join-Path $LocalDataDir 'grafana-logs'
 $env:GF_PATHS_PLUGINS = Join-Path $LocalDataDir 'grafana-plugins'
 $env:GF_PATHS_PROVISIONING = $ProvisioningDir
 $env:GF_SERVER_HTTP_ADDR = '127.0.0.1'
-$env:GF_SERVER_HTTP_PORT = '3001'
-$env:GF_SERVER_ROOT_URL = 'http://localhost:3001/'
-$env:GF_SECURITY_ADMIN_USER = Get-EnvValue 'GRAFANA_ADMIN_USER' 'admin'
-$env:GF_SECURITY_ADMIN_PASSWORD = Get-EnvValue 'GRAFANA_ADMIN_PASSWORD' 'admin'
+$env:GF_SERVER_HTTP_PORT = '3002'
+$env:GF_SERVER_ROOT_URL = 'http://localhost:3002/'
+$env:GF_SERVER_DOMAIN = 'localhost'
+$env:GF_SECURITY_ALLOW_EMBEDDING = 'true'
+$env:GF_AUTH_ANONYMOUS_ENABLED = 'true'
+$env:GF_AUTH_ANONYMOUS_ORG_NAME = 'Main Org.'
+$env:GF_AUTH_ANONYMOUS_ORG_ROLE = 'Viewer'
+$env:GF_SECURITY_ADMIN_USER = Get-EnvValue 'GRAFANA_EMBED_ADMIN_USER' 'admin'
+$env:GF_SECURITY_ADMIN_PASSWORD = Get-EnvValue 'GRAFANA_EMBED_ADMIN_PASSWORD' 'admin'
 $env:GF_USERS_ALLOW_SIGN_UP = 'false'
+$env:GF_ANALYTICS_REPORTING_ENABLED = 'false'
+$env:GF_ANALYTICS_CHECK_FOR_UPDATES = 'false'
 $GrafanaOut = Join-Path $LocalDataDir 'grafana-stdout.log'
 $GrafanaErr = Join-Path $LocalDataDir 'grafana-stderr.log'
-$GrafanaArgs = "--homepath=`"$GrafanaHome`""
+if ((Split-Path $GrafanaExe -Leaf) -ieq 'grafana.exe') {
+  $GrafanaArgs = "server --homepath=`"$GrafanaHome`""
+} else {
+  $GrafanaArgs = "--homepath=`"$GrafanaHome`""
+}
 $GrafanaProcess = Start-Process -FilePath $GrafanaExe -ArgumentList $GrafanaArgs -WorkingDirectory $GrafanaHome -WindowStyle Hidden -PassThru -RedirectStandardOutput $GrafanaOut -RedirectStandardError $GrafanaErr
 Set-Content -Path (Join-Path $LocalDataDir 'grafana.pid') -Value $GrafanaProcess.Id
-if (-not (Wait-Http 'http://127.0.0.1:3001/api/health' 'Grafana' 45)) {
+if (-not (Wait-Http 'http://127.0.0.1:3002/api/health' 'Grafana' 60)) {
   throw "Grafana no respondio. Revisa $GrafanaOut y $GrafanaErr"
+}
+
+# Crea un public dashboard por cada tablero para poder embeberlo sin login.
+Write-Info 'Preparando URLs publicas de dashboards...'
+$GrafanaAuth = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("$($env:GF_SECURITY_ADMIN_USER):$($env:GF_SECURITY_ADMIN_PASSWORD)"))
+$GrafanaHeaders = @{ Authorization = "Basic $GrafanaAuth" }
+$DashboardUids = @(
+  'skillfinder-resumen', 'skillfinder-usuarios', 'skillfinder-reservas',
+  'skillfinder-calidad', 'skillfinder-categorias', 'skillfinder-rankings',
+  'skillfinder-tecnico'
+)
+
+# Espera a que el provisioning cargue los dashboards antes de publicarlos.
+for ($i = 0; $i -lt 30; $i++) {
+  try {
+    $found = Invoke-RestMethod -Uri 'http://127.0.0.1:3002/api/search?type=dash-db&limit=200' -Headers $GrafanaHeaders -TimeoutSec 5
+    if ($found.Count -ge $DashboardUids.Count) { break }
+  } catch { }
+  Start-Sleep -Seconds 2
+}
+
+foreach ($uid in $DashboardUids) {
+  try {
+    $existing = $null
+    try {
+      $existing = Invoke-RestMethod -Uri "http://127.0.0.1:3002/api/dashboards/uid/$uid/public-dashboards" -Headers $GrafanaHeaders -TimeoutSec 10
+    } catch { $existing = $null }
+    if ($existing -and $existing.isEnabled) { continue }
+    $body = @{ isEnabled = $true; timeSelectionEnabled = $true; annotationsEnabled = $false } | ConvertTo-Json
+    if ($existing) {
+      Invoke-RestMethod -Uri "http://127.0.0.1:3002/api/dashboards/uid/$uid/public-dashboards/$($existing.uid)" -Method Patch -Headers $GrafanaHeaders -ContentType 'application/json' -Body $body -TimeoutSec 10 | Out-Null
+    } else {
+      Invoke-RestMethod -Uri "http://127.0.0.1:3002/api/dashboards/uid/$uid/public-dashboards" -Method Post -Headers $GrafanaHeaders -ContentType 'application/json' -Body $body -TimeoutSec 10 | Out-Null
+    }
+  } catch {
+    Write-Warn "No se pudo crear el public dashboard de $uid. Abre Grafana y verifica el tablero."
+  }
 }
 
 Write-Host ''
 Write-Host 'MONITOREO LOCAL INICIADO' -ForegroundColor Green
-Write-Host 'Grafana:    http://localhost:3001'
-Write-Host 'Prometheus: http://localhost:9090/targets'
+Write-Host 'Grafana (panel admin): http://localhost:3002'
+Write-Host 'Prometheus:            http://localhost:9090/targets'
 Write-Host "Usuario Grafana: $env:GF_SECURITY_ADMIN_USER"
-Write-Host 'Contrasena Grafana: valor GRAFANA_ADMIN_PASSWORD del archivo .env'
+Write-Host 'Contrasena Grafana: valor GRAFANA_EMBED_ADMIN_PASSWORD del archivo .env'
+Write-Host 'Los dashboards se embeben con public dashboards; no requieren login.'
 Write-Host "Logs: $LocalDataDir"
 if (-not $prometheusTargetUp) {
   Write-Warn 'Inicia la API en otra terminal: npm run dev:api. Luego actualiza /targets y confirma que skillfinder-api este UP.'

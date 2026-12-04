@@ -43,6 +43,7 @@ import {
   VehicleCaptureScreen,
   VehicleDetailScreen,
   VehicleFormScreen,
+  VehicleHistoryScreen,
 } from '../screens/client/GarageScreens';
 import {
   AccountVerificationScreen,
@@ -225,6 +226,11 @@ export default function RootNavigator() {
               name="Vehicle3D"
               component={Vehicle3DScreen}
               options={{ title: 'Modelo 3D' }}
+            />
+            <Stack.Screen
+              name="VehicleHistory"
+              component={VehicleHistoryScreen}
+              options={{ title: 'Historial del vehiculo' }}
             />
             <Stack.Screen
               name="AssistantChat"

@@ -15,6 +15,7 @@ import {
   listReports,
   listServiceAreas,
   listUsers,
+  metricsGrafana,
   moderateReview,
   resolveReport,
   reviewDocument,
@@ -57,6 +58,7 @@ router.use(requireAuth, requireRole('ADMIN'));
 
 router.get('/dashboard', dashboard);
 router.get('/stats', dashboard);
+router.get('/metrics/grafana', metricsGrafana);
 
 router.get(
   '/professionals/pending',

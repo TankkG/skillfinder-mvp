@@ -50,7 +50,11 @@ import {
 } from '../../components/ui';
 import { useAsync } from '../../hooks/useAsync';
 import type { RootScreenProps } from '../../navigation/types';
-import { StatusLight } from '../../components/StatusLight';
+import {
+  StatusLight,
+  statusLevelFromRemaining,
+  type StatusLevel,
+} from '../../components/StatusLight';
 import { Vehicle3DViewer } from '../../components/Vehicle3DViewer';
 import { colors, radius, spacing } from '../../theme';
 import { errorMessage } from '../../utils/errors';
@@ -245,38 +249,38 @@ const reminderTone = (status: string): Tone => {
 };
 
 /**
- * Semaforo por kilometraje restante. Se usa tambien en el historial, donde la
- * recomendacion guardada no trae el estado evaluado contra el kilometraje
- * actual.
+ * Nivel visual combinando kilometros y dias restantes. Se usa en recordatorios,
+ * historial y ficha del vehiculo para mostrar los cinco estados del semaforo.
  */
-const remainingKmTone = (remainingKm?: number | null): Tone => {
-  if (remainingKm == null) return 'neutral';
-  if (remainingKm <= 0) return 'danger';
-  if (remainingKm <= 500) return 'warning';
-  return 'success';
-};
-
-const remainingDaysTone = (remainingDays?: number | null): Tone => {
-  if (remainingDays == null) return 'neutral';
-  if (remainingDays <= 0) return 'danger';
-  if (remainingDays <= 14) return 'warning';
-  return 'success';
-};
-
-const maintenanceStatusLight = (
+const maintenanceLevel = (
   remainingKm?: number | null,
   remainingDays?: number | null,
-): Tone => {
-  if (remainingKm == null && remainingDays == null) return 'neutral';
-  const km = remainingKmTone(remainingKm);
-  const days = remainingDaysTone(remainingDays);
-  const priority: Record<string, number> = {
-    danger: 3,
-    warning: 2,
-    success: 1,
-    neutral: 0,
-  };
-  return (priority[days] ?? 0) > (priority[km] ?? 0) ? days : km;
+  status?: string | null,
+): StatusLevel => statusLevelFromRemaining(remainingKm, remainingDays, status);
+
+/** Color aproximado del vehiculo para el indicador visual del garaje. */
+const vehicleColorHex = (value?: string | null): string => {
+  const color = (value ?? '').toLowerCase();
+  if (!color) return colors.textSoft;
+  if (/blanco|perla/.test(color)) return '#F4F6F3';
+  if (/negro/.test(color)) return '#161A17';
+  if (/plata|plateado/.test(color)) return '#C7CDD1';
+  if (/gris/.test(color)) return '#8A9290';
+  if (/rojo|vino|bordo/.test(color)) return '#C72222';
+  if (/azul marino/.test(color)) return '#17305E';
+  if (/azul|celeste/.test(color)) return '#1F5FA8';
+  if (/verde/.test(color)) return '#238A4A';
+  if (/amarillo/.test(color)) return '#E8C531';
+  if (/naranja/.test(color)) return '#E8792A';
+  if (/dorado/.test(color)) return '#C9A74B';
+  if (/marron|cafe/.test(color)) return '#7A5235';
+  if (/beige|crema/.test(color)) return '#D9C9A3';
+  if (/rosa/.test(color)) return '#D77AA0';
+  if (/morado|purpura|violeta/.test(color)) return '#7442A8';
+  if (/turquesa/.test(color)) return '#2FA8A0';
+  if (/cobre/.test(color)) return '#B46B45';
+  if (/^#[0-9a-f]{6}$/i.test(color)) return color;
+  return colors.textSoft;
 };
 
 const vehicleTitle = (vehicle: Vehicle): string =>
@@ -426,7 +430,13 @@ export const GarageListScreen: React.FC = () => {
           </Row>
           {vehicle.nextReminder ? (
             <Row style={{ gap: spacing.sm, alignItems: 'center' }}>
-              <StatusLight tone={reminderTone(vehicle.nextReminder.status)} />
+              <StatusLight
+                level={maintenanceLevel(
+                  vehicle.nextReminder.remainingKm,
+                  vehicle.nextReminder.remainingDays,
+                  vehicle.nextReminder.status,
+                )}
+              />
               <Text style={styles.smallMuted}>
                 {vehicle.nextReminder.label}
                 {vehicle.nextReminder.remainingKm != null
@@ -511,7 +521,13 @@ export const AssistantHomeScreen: React.FC = () => {
               </Text>
             </View>
             {vehicle.nextReminder ? (
-              <StatusLight tone={reminderTone(vehicle.nextReminder.status)} />
+              <StatusLight
+                level={maintenanceLevel(
+                  vehicle.nextReminder.remainingKm,
+                  vehicle.nextReminder.remainingDays,
+                  vehicle.nextReminder.status,
+                )}
+              />
             ) : null}
           </Row>
           <Button
@@ -939,7 +955,14 @@ export const VehicleDetailScreen: React.FC<RootScreenProps<'VehicleDetail'>> = (
         />
         {data.nextReminder ? (
           <Row style={{ gap: spacing.sm, alignItems: 'center' }}>
-            <StatusLight tone={reminderTone(data.nextReminder.status)} />
+            <StatusLight
+              level={maintenanceLevel(
+                data.nextReminder.remainingKm,
+                data.nextReminder.remainingDays,
+                data.nextReminder.status,
+              )}
+              showLabel
+            />
             <Text style={styles.smallMuted}>
               Proximo servicio:{' '}
               {MAINTENANCE_RECOMMENDATION_STATUS_LABELS[
@@ -954,6 +977,15 @@ export const VehicleDetailScreen: React.FC<RootScreenProps<'VehicleDetail'>> = (
             </Text>
           </Row>
         ) : null}
+        <Row style={styles.colorRow}>
+          <View
+            style={[
+              styles.colorDot,
+              { backgroundColor: vehicleColorHex(data.color) },
+            ]}
+          />
+          <KeyValue label="Color" value={data.color ?? 'Sin registrar'} />
+        </Row>
         <KeyValue label="Placa" value={data.plate ?? 'Sin registrar'} />
         <KeyValue label="Combustible" value={data.fuelType ?? 'Sin registrar'} />
         {data.vin ? <KeyValue label="VIN" value={data.vin} /> : null}
@@ -994,6 +1026,12 @@ export const VehicleDetailScreen: React.FC<RootScreenProps<'VehicleDetail'>> = (
           icon="cube-outline"
           variant="secondary"
           onPress={() => navigation.navigate('Vehicle3D', { id: data.id })}
+        />
+        <Button
+          title="Ver historial completo"
+          icon="time-outline"
+          variant="secondary"
+          onPress={() => navigation.navigate('VehicleHistory', { id: data.id })}
         />
         <Button
           title="Preguntar al asistente"
@@ -1196,10 +1234,12 @@ export const VehicleDetailScreen: React.FC<RootScreenProps<'VehicleDetail'>> = (
               <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
                 <Row style={{ flex: 1, gap: spacing.sm, alignItems: 'center' }}>
                   <StatusLight
-                    tone={maintenanceStatusLight(
+                    level={maintenanceLevel(
                       reminder.remainingKm,
                       reminder.remainingDays,
+                      reminder.status,
                     )}
+                    showLabel
                   />
                   <Text style={styles.bold}>{reminder.label}</Text>
                 </Row>
@@ -1336,7 +1376,10 @@ export const VehicleDetailScreen: React.FC<RootScreenProps<'VehicleDetail'>> = (
                   : null;
               return (
                 <Row style={{ gap: spacing.sm, alignItems: 'center' }}>
-                  <StatusLight tone={remainingKmTone(remainingKm)} />
+                  <StatusLight
+                    level={maintenanceLevel(remainingKm)}
+                    showLabel
+                  />
                   <Text style={styles.smallMuted}>
                     Proximo servicio:{' '}
                     {record.recommendation.targetMileage.toLocaleString()} km
@@ -1589,6 +1632,7 @@ export const VehicleCaptureScreen: React.FC<
 
 export const Vehicle3DScreen: React.FC<RootScreenProps<'Vehicle3D'>> = ({
   route,
+  navigation,
 }) => {
   const vehicle = useAsync(() => vehiclesApi.get(route.params.id), [route.params.id]);
   const [busy, setBusy] = useState(false);
@@ -1718,6 +1762,31 @@ export const Vehicle3DScreen: React.FC<RootScreenProps<'Vehicle3D'>> = ({
         ) : null}
       </Card>
 
+      <Card style={{ gap: spacing.sm }}>
+        <Row style={styles.colorRow}>
+          <View
+            style={[
+              styles.colorDot,
+              { backgroundColor: vehicleColorHex(data.color) },
+            ]}
+          />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.bold}>Color del vehiculo</Text>
+            <Text style={styles.smallMuted}>
+              {data.color
+                ? `${data.color}. El color se aplica al material del modelo 3D.`
+                : 'Sin color registrado. Agrega el color del vehiculo para tintar el modelo 3D.'}
+            </Text>
+          </View>
+        </Row>
+        <Button
+          title="Ver historial de mantenimiento"
+          icon="time-outline"
+          variant="secondary"
+          onPress={() => navigation.navigate('VehicleHistory', { id: data.id })}
+        />
+      </Card>
+
       {error ? <ErrorNotice message={error} /> : null}
 
       {ready && model?.modelUrl ? (
@@ -1813,6 +1882,227 @@ export const Vehicle3DScreen: React.FC<RootScreenProps<'Vehicle3D'>> = ({
         reconstruida. Los modelos se conservan solo durante el periodo de
         retencion configurado.
       </Muted>
+    </Screen>
+  );
+};
+
+/**
+ * Historial detallado del vehiculo. Muestra fecha, kilometraje, profesional que
+ * realizo el trabajo, productos/repuestos e intervalos registrados, con el
+ * semaforo de cinco niveles para el proximo servicio.
+ */
+export const VehicleHistoryScreen: React.FC<
+  RootScreenProps<'VehicleHistory'>
+> = ({ route, navigation }) => {
+  const vehicle = useAsync(() => vehiclesApi.get(route.params.id), [route.params.id]);
+  const maintenance = useAsync(
+    () => vehiclesApi.maintenance(route.params.id, true),
+    [route.params.id],
+  );
+
+  const data = vehicle.data;
+  const records = maintenance.data?.items ?? [];
+  const confirmed = records.filter(
+    (record) => record.status !== 'pending_owner_confirmation',
+  );
+  const pending = records.filter(
+    (record) => record.status === 'pending_owner_confirmation',
+  );
+
+  if (vehicle.loading && !data) return <LoadingView />;
+  if (vehicle.error || !data) {
+    return (
+      <Screen>
+        <ErrorNotice
+          message={vehicle.error ?? 'Vehiculo no encontrado.'}
+          onRetry={() => void vehicle.reload()}
+        />
+      </Screen>
+    );
+  }
+
+  const renderRecord = (
+    record: (typeof records)[number],
+    isPending = false,
+  ) => {
+    const remainingKm =
+      record.recommendation?.targetMileage != null &&
+      data.currentMileage != null
+        ? record.recommendation.targetMileage - data.currentMileage
+        : null;
+    const professional = record.professionalId
+      ? record.createdByName?.trim() || 'Profesional de SkillFinder'
+      : record.createdByName?.trim() || 'Registrado por el propietario';
+    return (
+      <Card key={record.id} style={{ gap: spacing.xs }}>
+        <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+          <Text style={styles.bold}>
+            {MAINTENANCE_TYPE_LABELS[record.type] ?? record.type}
+          </Text>
+          <Badge
+            tone={isPending ? 'warning' : maintenanceTone(record.status)}
+            label={
+              isPending
+                ? 'Pendiente de confirmacion'
+                : MAINTENANCE_STATUS_LABELS[record.status] ?? record.status
+            }
+          />
+        </Row>
+        <Text style={styles.smallMuted}>{record.description}</Text>
+        <Row style={{ gap: spacing.sm, flexWrap: 'wrap' }}>
+          <Badge tone="info" label={formatDate(record.performedAt)} />
+          {record.mileageAtService != null ? (
+            <Badge
+              tone="neutral"
+              label={`${record.mileageAtService.toLocaleString()} km`}
+            />
+          ) : null}
+        </Row>
+        <Row style={{ gap: spacing.xs, alignItems: 'center' }}>
+          <Ionicons
+            name={record.professionalId ? 'construct-outline' : 'person-outline'}
+            size={14}
+            color={colors.primary}
+          />
+          <Text style={styles.smallMuted}>{professional}</Text>
+        </Row>
+        {record.products.length > 0 ? (
+          <Text style={styles.smallMuted}>
+            Productos: {record.products
+              .map((product) =>
+                [product.brand, product.name, product.model]
+                  .filter(Boolean)
+                  .join(' '),
+              )
+              .join(' · ')}
+          </Text>
+        ) : null}
+        {record.parts.length > 0 ? (
+          <Text style={styles.smallMuted}>
+            Repuestos: {record.parts
+              .map((part) =>
+                [part.brand, part.name, part.reference]
+                  .filter(Boolean)
+                  .join(' '),
+              )
+              .join(' · ')}
+          </Text>
+        ) : null}
+        {record.nextIntervalKm != null || record.nextIntervalMonths != null ? (
+          <Text style={styles.smallMuted}>
+            Intervalo registrado:{' '}
+            {[
+              record.nextIntervalKm != null
+                ? `${record.nextIntervalKm.toLocaleString()} km`
+                : null,
+              record.nextIntervalMonths != null
+                ? `${record.nextIntervalMonths} meses`
+                : null,
+            ]
+              .filter(Boolean)
+              .join(' / ')}
+          </Text>
+        ) : null}
+        {record.recommendation?.targetMileage != null ? (
+          (() => {
+            const level = maintenanceLevel(
+              remainingKm,
+              null,
+              record.recommendation?.status,
+            );
+            return (
+              <Row style={{ gap: spacing.sm, alignItems: 'center' }}>
+                <StatusLight level={level} showLabel />
+                <Text style={styles.smallMuted}>
+                  Proximo servicio:{' '}
+                  {record.recommendation?.targetMileage?.toLocaleString()} km
+                  {remainingKm != null
+                    ? remainingKm <= 0
+                      ? ` · vencido por ${Math.abs(remainingKm).toLocaleString()} km`
+                      : ` · faltan ${remainingKm.toLocaleString()} km`
+                    : ''}
+                </Text>
+              </Row>
+            );
+          })()
+        ) : null}
+        {record.recommendation?.targetDate ? (
+          <Text style={styles.smallMuted}>
+            Fecha objetivo: {formatDate(record.recommendation.targetDate)}
+          </Text>
+        ) : null}
+        {!isPending ? (
+          <Button
+            title="Editar registro"
+            small
+            variant="ghost"
+            onPress={() =>
+              navigation.navigate('MaintenanceForm', {
+                vehicleId: data.id,
+                recordId: record.id,
+              })
+            }
+          />
+        ) : null}
+      </Card>
+    );
+  };
+
+  return (
+    <Screen scroll>
+      <Title>Historial de mantenimiento</Title>
+      <Card style={{ gap: spacing.sm }}>
+        <Row style={styles.colorRow}>
+          <View
+            style={[
+              styles.colorDot,
+              { backgroundColor: vehicleColorHex(data.color) },
+            ]}
+          />
+          <View style={{ flex: 1 }}>
+            <Text style={styles.bold}>{vehicleTitle(data)}</Text>
+            <Text style={styles.smallMuted}>
+              {data.color ?? 'Color sin registrar'}
+              {data.plate ? ` · Placa ${data.plate}` : ''}
+              {data.currentMileage != null
+                ? ` · ${data.currentMileage.toLocaleString()} ${data.mileageUnit}`
+                : ''}
+            </Text>
+          </View>
+        </Row>
+        <Button
+          title="Registrar mantenimiento"
+          icon="build-outline"
+          onPress={() =>
+            navigation.navigate('MaintenanceForm', { vehicleId: data.id })
+          }
+        />
+      </Card>
+
+      {maintenance.loading && !maintenance.data ? <LoadingView /> : null}
+      {maintenance.error ? (
+        <ErrorNotice
+          message={maintenance.error}
+          onRetry={() => void maintenance.reload()}
+        />
+      ) : null}
+
+      {pending.length > 0 ? (
+        <>
+          <SectionTitle>Propuestas pendientes</SectionTitle>
+          {pending.map((record) => renderRecord(record, true))}
+        </>
+      ) : null}
+
+      <SectionTitle>Servicios realizados</SectionTitle>
+      {!maintenance.loading && confirmed.length === 0 ? (
+        <EmptyState
+          icon="time-outline"
+          title="Sin mantenimientos registrados"
+          message="Cuando registres un trabajo aparecera aqui con su fecha, kilometraje y profesional."
+        />
+      ) : null}
+      {confirmed.map((record) => renderRecord(record))}
     </Screen>
   );
 };
@@ -2521,6 +2811,17 @@ const styles = StyleSheet.create({
   smallMuted: {
     color: colors.textMuted,
     fontSize: 12,
+  },
+  colorRow: {
+    alignItems: 'center',
+    gap: spacing.sm,
+  },
+  colorDot: {
+    width: 28,
+    height: 28,
+    borderRadius: 14,
+    borderWidth: 2,
+    borderColor: colors.borderStrong,
   },
   tinyMuted: {
     color: colors.textSoft,

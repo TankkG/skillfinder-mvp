@@ -3,6 +3,7 @@ import { DateTime } from 'luxon';
 import {
   AI_DRAFT_STATUSES,
   AI_MESSAGE_ROLES,
+  MAINTENANCE_STATUSES,
   MAINTENANCE_TYPE_LABELS,
   MAINTENANCE_TYPES,
   type AssistantSuggestedQuestion,
@@ -17,6 +18,7 @@ import { logger } from '../config/logger';
 import {
   AIConversation,
   AIMessage,
+  MaintenanceRecord,
   Vehicle,
 } from '../models';
 import { ApiError } from '../utils/errors';
@@ -31,6 +33,17 @@ const normalize = (value: string): string =>
     .normalize('NFD')
     .replace(/[\u0300-\u036f]/g, '');
 
+interface OilChangeSnapshot {
+  description: string;
+  performedAt: string;
+  mileageAtService: number | null;
+  productName: string | null;
+  productBrand: string | null;
+  productModel: string | null;
+  nextIntervalKm: number | null;
+  nextIntervalMonths: number | null;
+}
+
 interface AssistantContext {
   make: string;
   model: string;
@@ -38,6 +51,7 @@ interface AssistantContext {
   type: string;
   currentMileage?: number | null;
   mileageUnit?: string;
+  lastOilChange?: OilChangeSnapshot | null;
 }
 
 interface AssistantReply {
@@ -152,6 +166,183 @@ const isIntervalQuestion = (text: string): boolean => {
   );
 };
 
+/**
+ * Detecta preguntas sobre el proximo cambio de aceite. No debe confundirse con
+ * el registro de un cambio ya realizado (eso lo maneja isLogging).
+ */
+const isOilChangeQuestion = (text: string): boolean => {
+  const value = normalize(text);
+  const mentionsOil = /aceite/.test(value);
+  if (!mentionsOil) return false;
+  const asksSchedule =
+    /cada cuant|cuando|proximo|siguiente|toca|falta|intervalo|debo cambiar|debo hacer|cuantos km/.test(
+      value,
+    );
+  if (!asksSchedule) return false;
+  if (isLogging(text) && !/cuando|cada cuant|proximo|siguiente|toca/.test(value)) {
+    return false;
+  }
+  return true;
+};
+
+const formatNumber = (value: number): string => value.toLocaleString('es-BO');
+
+const formatDateEs = (value: DateTime): string => value.toFormat('dd/MM/yyyy');
+
+const oilProductLabel = (oil: OilChangeSnapshot): string => {
+  const label = [oil.productBrand, oil.productName, oil.productModel]
+    .filter(Boolean)
+    .join(' ')
+    .trim();
+  return label || 'aceite';
+};
+
+const oilChangeReply = (
+  context: AssistantContext,
+  sources: SourceReference[],
+  safety: string | null,
+): AssistantReply => {
+  const oil = context.lastOilChange;
+  const label = vehicleLabel(context);
+  if (!oil) {
+    return {
+      content: `${cannotVerifySource}\n\nNo tengo registrado un cambio de aceite para tu ${label}. No voy a inventar un intervalo universal: para calcular el proximo cambio necesito que registres el cambio realizado con la fecha, el kilometraje, el producto o marca del aceite y el intervalo indicado por el fabricante o el taller.\n\nCuando lo registres, podre decirte cuantos kilometros o dias faltan segun ese aceite y ese intervalo.`,
+      draft: null,
+      sources,
+      safety,
+    };
+  }
+
+  const product = oilProductLabel(oil);
+  const intervalKm =
+    typeof oil.nextIntervalKm === 'number' && oil.nextIntervalKm > 0
+      ? oil.nextIntervalKm
+      : null;
+  const intervalMonths =
+    typeof oil.nextIntervalMonths === 'number' && oil.nextIntervalMonths > 0
+      ? oil.nextIntervalMonths
+      : null;
+
+  if (!intervalKm && !intervalMonths) {
+    return {
+      content: `Tengo registrado el cambio de ${product} el ${DateTime.fromISO(
+        oil.performedAt,
+      ).toFormat('dd/MM/yyyy')}${
+        oil.mileageAtService != null
+          ? ` a los ${formatNumber(oil.mileageAtService)} km`
+          : ''
+      }, pero no guardaste un intervalo de cambio (kilometros o meses).\n\nNo voy a inventar un intervalo universal. Edita ese mantenimiento y agrega el intervalo recomendado por el fabricante o el taller; con ese dato te dire exactamente cuando toca el proximo cambio.`,
+      draft: null,
+      sources,
+      safety,
+    };
+  }
+
+  const performedAt = DateTime.fromISO(oil.performedAt);
+  const targetMileage =
+    intervalKm && oil.mileageAtService != null
+      ? oil.mileageAtService + intervalKm
+      : null;
+  const targetDate = intervalMonths
+    ? performedAt.plus({ months: intervalMonths })
+    : null;
+  const remainingKm =
+    targetMileage != null && context.currentMileage != null
+      ? targetMileage - context.currentMileage
+      : null;
+  const remainingDays = targetDate
+    ? Math.ceil(
+        targetDate
+          .startOf('day')
+          .diff(DateTime.now().startOf('day'), 'days').days,
+      )
+    : null;
+
+  const targets: string[] = [];
+  if (targetMileage != null) {
+    targets.push(`a los ${formatNumber(targetMileage)} km`);
+  }
+  if (targetDate) {
+    targets.push(`el ${formatDateEs(targetDate)}`);
+  }
+  const targetText =
+    targets.length > 1
+      ? `${targets.slice(0, -1).join(', ')} o ${targets[targets.length - 1]} (lo que ocurra primero)`
+      : targets[0] ?? '';
+
+  const urgency = (() => {
+    if (
+      (remainingKm != null && remainingKm <= 0) ||
+      (remainingDays != null && remainingDays <= 0)
+    ) {
+      return 'vencido';
+    }
+    if (
+      (remainingKm != null && remainingKm <= 500) ||
+      (remainingDays != null && remainingDays <= 14)
+    ) {
+      return 'proximo';
+    }
+    if (
+      (remainingKm != null && remainingKm <= 1500) ||
+      (remainingDays != null && remainingDays <= 30)
+    ) {
+      return 'precaucion';
+    }
+    if (
+      (remainingKm != null && remainingKm <= 3000) ||
+      (remainingDays != null && remainingDays <= 60)
+    ) {
+      return 'bien';
+    }
+    return 'excelente';
+  })();
+
+  const statusParts: string[] = [];
+  if (remainingKm != null) {
+    statusParts.push(
+      remainingKm <= 0
+        ? `vencido por ${formatNumber(Math.abs(remainingKm))} km`
+        : `faltan ${formatNumber(remainingKm)} km`,
+    );
+  }
+  if (remainingDays != null) {
+    statusParts.push(
+      remainingDays <= 0
+        ? `vencido por ${Math.abs(remainingDays)} dias`
+        : `faltan ${remainingDays} dias`,
+    );
+  }
+  const mileageLine =
+    context.currentMileage != null
+      ? `Kilometraje actual: ${formatNumber(context.currentMileage)} ${
+          context.mileageUnit ?? 'km'
+        }.`
+      : 'No tengo tu kilometraje actual registrado; actualizalo para calcular los kilometros restantes.';
+  const statusDetail = statusParts.join(' y ');
+  const statusLine =
+    statusDetail.length > 0
+      ? `Estado: ${urgency}. ${statusDetail.charAt(0).toUpperCase()}${statusDetail.slice(1)}.`
+      : `Estado: ${urgency}.`;
+
+  return {
+    content: `Segun el cambio de ${product} que registraste el ${formatDateEs(
+      performedAt,
+    )}${
+      oil.mileageAtService != null
+        ? ` a los ${formatNumber(oil.mileageAtService)} km`
+        : ''
+    }, el proximo cambio corresponde ${targetText}.\n\n${mileageLine}\n${statusLine}\n\nEste calculo usa el intervalo que guardaste con ese mantenimiento${
+      intervalKm ? ` (${formatNumber(intervalKm)} km)` : ''
+    }${
+      intervalMonths ? ` (${intervalMonths} meses)` : ''
+    }; no es un intervalo universal. Si el fabricante indica otro intervalo para tu version y motor, edita el registro para corregirlo.`,
+    draft: null,
+    sources,
+    safety,
+  };
+};
+
 const isLogging = (text: string): boolean => {
   const value = normalize(text);
   return /registr|anot|agreg|guard|carg|hic|realic|cambie|puse|instal|reemplac|mantenimiento|servicio|trabajo/.test(
@@ -229,6 +420,10 @@ const rulesReply = (
   const type = detectType(text);
   const safety = safetyFor(text);
   const hasSources = sources.length > 0;
+
+  if (isOilChangeQuestion(text)) {
+    return oilChangeReply(context, sources, safety);
+  }
 
   if (isIntervalQuestion(text)) {
     if (hasSources) {
@@ -366,6 +561,7 @@ const callConfiguredLLM = async (
     'Responde siempre en espanol, de forma breve y clara.',
     'Nunca inventes intervalos de mantenimiento universales ni fuentes.',
     'Si no tienes una fuente verificable, dilo explicitamente.',
+    'Si la pregunta es sobre el proximo cambio de aceite, usa SOLO el ultimo registro de aceite y el intervalo guardado en el contexto. No inventes intervalos universales.',
     'Solo puedes citar las fuentes incluidas en FUENTES_VERIFICADAS. Si esa lista esta vacia, no cites ninguna fuente.',
     'Nunca afirmes que un mantenimiento fue guardado. Solo puedes proponer un borrador.',
     'No diagnostiques fallas a distancia; recomienda inspeccion presencial.',
@@ -375,11 +571,20 @@ const callConfiguredLLM = async (
       '), description, performedAt (YYYY-MM-DD), mileageAtService (numero o null).',
   ].join(' ');
 
+  const oil = context.lastOilChange;
+  const oilInfo = oil
+    ? `Ultimo cambio de aceite registrado: ${oilProductLabel(oil)}, fecha ${
+        oil.performedAt
+      }, kilometraje ${oil.mileageAtService ?? 'sin dato'}, intervalo ${
+        oil.nextIntervalKm ?? 'sin dato'
+      } km / ${oil.nextIntervalMonths ?? 'sin dato'} meses.`
+    : 'Ultimo cambio de aceite registrado: no hay registro confirmado.';
+
   const vehicleInfo = `Vehiculo: ${context.make} ${context.model}${
     context.year ? ` ${context.year}` : ''
   }. Kilometraje actual: ${context.currentMileage ?? 'sin dato'} ${
     context.mileageUnit ?? 'km'
-  }.`;
+  }. ${oilInfo}`;
 
   const sourcesBlock =
     sources.length > 0
@@ -493,20 +698,63 @@ const loadOwnedConversation = async (ownerId: string, conversationId: string) =>
   return conversation;
 };
 
-const contextFromVehicle = (vehicle: {
-  make: string;
-  model: string;
-  year?: number | null;
-  type: string;
-  currentMileage?: number | null;
-  mileageUnit?: string;
-}): AssistantContext => ({
+const loadLastOilChange = async (
+  vehicleId: Types.ObjectId | string,
+): Promise<OilChangeSnapshot | null> => {
+  const record = await MaintenanceRecord.findOne({
+    vehicleId,
+    type: MAINTENANCE_TYPES.OIL_CHANGE,
+    status: MAINTENANCE_STATUSES.CONFIRMED,
+  })
+    .sort({ performedAt: -1, createdAt: -1 })
+    .lean();
+  if (!record) return null;
+
+  const product = (record.products ?? [])[0] as
+    | {
+        name?: string | null;
+        brand?: string | null;
+        model?: string | null;
+      }
+    | undefined;
+
+  return {
+    description: record.description,
+    performedAt: new Date(record.performedAt).toISOString(),
+    mileageAtService:
+      typeof record.mileageAtService === 'number'
+        ? record.mileageAtService
+        : null,
+    productName: product?.name ?? null,
+    productBrand: product?.brand ?? null,
+    productModel: product?.model ?? null,
+    nextIntervalKm:
+      typeof record.nextIntervalKm === 'number' ? record.nextIntervalKm : null,
+    nextIntervalMonths:
+      typeof record.nextIntervalMonths === 'number'
+        ? record.nextIntervalMonths
+        : null,
+  };
+};
+
+const contextFromVehicle = (
+  vehicle: {
+    make: string;
+    model: string;
+    year?: number | null;
+    type: string;
+    currentMileage?: number | null;
+    mileageUnit?: string;
+  },
+  lastOilChange: OilChangeSnapshot | null = null,
+): AssistantContext => ({
   make: vehicle.make,
   model: vehicle.model,
   year: vehicle.year ?? null,
   type: vehicle.type,
   currentMileage: vehicle.currentMileage ?? null,
   mileageUnit: vehicle.mileageUnit ?? 'km',
+  lastOilChange,
 });
 
 export const listConversations = async (ownerId: string, vehicleId: string) => {
@@ -589,9 +837,10 @@ export const sendAssistantMessage = async (input: {
     content,
   });
 
+  const lastOilChange = await loadLastOilChange(vehicle._id);
   const reply = await generateReply(
     content,
-    contextFromVehicle(vehicle),
+    contextFromVehicle(vehicle, lastOilChange),
     orderedHistory,
   );
 
@@ -808,7 +1057,7 @@ export const listSuggestedQuestions = async (
     },
     {
       id: 'interval-oil',
-      text: `¿Cada cuanto debo cambiar el aceite de mi ${label}?`,
+      text: `¿Cuando toca el proximo cambio de aceite de mi ${label} segun el que registre?`,
       kind: 'interval',
     },
     {

@@ -344,9 +344,10 @@ const proposalBookableStatuses: string[] = [
 ];
 
 /**
- * Un profesional solo puede proponer mantenimiento para un vehiculo que el
- * cliente compartio explicitamente dentro de una reserva. La propuesta queda
- * pendiente hasta que el dueno la confirme.
+ * El profesional registra el mantenimiento directamente en el historial del
+ * cliente: queda confirmado al instante, actualiza el kilometraje del vehiculo
+ * y programa el proximo servicio segun los intervalos indicados. El cliente
+ * recibe una notificacion con el detalle.
  */
 export const createProfessionalProposal = async (input: {
   professionalId: string;
@@ -362,22 +363,12 @@ export const createProfessionalProposal = async (input: {
   }
   if (!proposalBookableStatuses.includes(booking.status)) {
     throw ApiError.conflict(
-      'Solo puedes proponer mantenimiento para reservas confirmadas, en curso o finalizadas.',
+      'Solo puedes registrar mantenimiento para reservas confirmadas, en curso o finalizadas.',
     );
   }
   if (!booking.vehicleId || !booking.vehicleSnapshot) {
     throw ApiError.unprocessable(
       'La reserva no tiene un vehiculo asociado por el cliente.',
-    );
-  }
-
-  const pending = await MaintenanceRecord.findOne({
-    bookingId: booking._id,
-    status: MAINTENANCE_STATUSES.PENDING_OWNER_CONFIRMATION,
-  });
-  if (pending) {
-    throw ApiError.conflict(
-      'Ya existe una propuesta de mantenimiento pendiente para esta reserva.',
     );
   }
 
@@ -407,19 +398,31 @@ export const createProfessionalProposal = async (input: {
     evidenceKeys: (input.payload.evidenceKeys ?? []).slice(0, 10),
     nextIntervalKm: input.payload.nextIntervalKm ?? null,
     nextIntervalMonths: input.payload.nextIntervalMonths ?? null,
-    status: MAINTENANCE_STATUSES.PENDING_OWNER_CONFIRMATION,
+    status: MAINTENANCE_STATUSES.CONFIRMED,
   });
+
+  if (
+    typeof input.payload.mileageAtService === 'number' &&
+    input.payload.mileageAtService > 0
+  ) {
+    await Vehicle.updateOne(
+      { _id: booking.vehicleId },
+      { $max: { currentMileage: input.payload.mileageAtService } },
+    );
+  }
+
+  const recommendation = await createRecommendationForRecord(record);
 
   await notifyUser({
     userId: String(booking.customerId),
-    type: 'MAINTENANCE_PROPOSAL',
-    title: 'Propuesta de mantenimiento',
-    message: `${input.professionalName} registro un trabajo para tu vehiculo. Revisalo y confirma o rechaza. No se guardara hasta tu confirmacion.`,
-    entityType: 'MAINTENANCE_RECORD',
-    entityId: String(record._id),
+    type: 'MAINTENANCE_RECORDED',
+    title: 'Mantenimiento registrado en tu historial',
+    message: `${input.professionalName} registro "${input.payload.description.trim().slice(0, 120)}" en tu vehiculo. Ya aparece en tu historial con los productos, repuestos y el proximo servicio.`,
+    entityType: 'VEHICLE',
+    entityId: String(booking.vehicleId),
   });
 
-  return record;
+  return { record, recommendation };
 };
 
 const loadPendingProposal = async (ownerId: string, recordId: string) => {

@@ -9,6 +9,7 @@ import {
 } from '../screens/admin/AdminScreens';
 import { AdminMoreScreen, AdminReportsScreen } from '../screens/admin/AdminConfigScreens';
 import { AdminMetricsScreen } from '../screens/admin/AdminMetricsScreen';
+import { AdminForecastScreen } from '../screens/admin/AdminForecastScreen';
 import { colors } from '../theme';
 import type { AdminTabParamList } from './types';
 
@@ -64,6 +65,11 @@ export const AdminTabs: React.FC = () => {
       name="Metrics"
       component={AdminMetricsScreen}
       options={{ title: 'Metricas', tabBarIcon: icon('analytics-outline') }}
+    />
+    <Tab.Screen
+      name="Forecast"
+      component={AdminForecastScreen}
+      options={{ title: 'Prediccion', tabBarIcon: icon('trending-up-outline') }}
     />
     <Tab.Screen
       name="Reports"

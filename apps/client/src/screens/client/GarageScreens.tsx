@@ -55,6 +55,7 @@ import {
   statusLevelFromRemaining,
   type StatusLevel,
 } from '../../components/StatusLight';
+import { MaintenanceHealthBar } from '../../components/MaintenanceHealthBar';
 import { Vehicle3DViewer } from '../../components/Vehicle3DViewer';
 import { colors, radius, spacing } from '../../theme';
 import { errorMessage } from '../../utils/errors';
@@ -95,7 +96,7 @@ const fieldCopy = (
 ): MaintenanceFieldCopy => ({ label, placeholder, brandLabel, brandPlaceholder });
 
 const DEFAULT_INTERVAL_HINT =
-  'Solo si el fabricante o el profesional lo indican. No se rellena automaticamente.';
+  'Sugerencia editable. Ajustala al intervalo del manual o al que indique el profesional.';
 
 const DEFAULT_MAINTENANCE_FIELDS: MaintenanceFieldConfig = {
   descriptionPlaceholder: 'Describe el trabajo realizado',
@@ -326,6 +327,61 @@ export const GarageListScreen: React.FC = () => {
   const navigation = useNavigation<RootScreenProps<'VehicleDetail'>['navigation']>();
   const vehicles = useAsync(() => vehiclesApi.list(), []);
   const items = vehicles.data?.items ?? [];
+  const [featuredId, setFeaturedId] = useState<string | null>(null);
+  const featured = items.find((vehicle) => vehicle.id === featuredId) ?? items[0] ?? null;
+  const [quickMileage, setQuickMileage] = useState('');
+  const [quickBusy, setQuickBusy] = useState(false);
+  const [quickError, setQuickError] = useState<string | null>(null);
+  const latestRecords = useAsync(
+    () =>
+      featured
+        ? vehiclesApi.maintenance(featured.id, true)
+        : Promise.resolve(null),
+    [featured?.id],
+  );
+  const latestRecord = latestRecords.data?.items?.[0] ?? null;
+
+  useEffect(() => {
+    setQuickMileage('');
+    setQuickError(null);
+  }, [featuredId]);
+
+  const saveQuickMileage = async (allowLowerMileage = false) => {
+    if (!featured || !quickMileage.trim()) return;
+    const value = Number(quickMileage);
+    if (!Number.isFinite(value) || value < 0) {
+      setQuickError('Ingresa un kilometraje valido.');
+      return;
+    }
+    setQuickBusy(true);
+    setQuickError(null);
+    try {
+      await vehiclesApi.updateMileage(featured.id, value, allowLowerMileage);
+      setQuickMileage('');
+      await vehicles.reload();
+    } catch (caught) {
+      if (
+        (caught as { status?: number }).status === 409 &&
+        !allowLowerMileage
+      ) {
+        Alert.alert(
+          'Kilometraje menor al registrado',
+          'El kilometraje ingresado es menor al actual. Si es una correccion, confirma para guardarlo.',
+          [
+            { text: 'Cancelar', style: 'cancel' },
+            {
+              text: 'Es una correccion',
+              onPress: () => void saveQuickMileage(true),
+            },
+          ],
+        );
+      } else {
+        setQuickError(errorMessage(caught));
+      }
+    } finally {
+      setQuickBusy(false);
+    }
+  };
 
   return (
     <Screen scroll>
@@ -340,12 +396,169 @@ export const GarageListScreen: React.FC = () => {
           </View>
           <Ionicons name="car-sport-outline" size={32} color={colors.primary} />
         </Row>
-        <Button
-          title="Agregar vehiculo"
-          icon="add-circle-outline"
-          onPress={() => navigation.navigate('VehicleForm')}
-        />
+        <Row style={{ gap: spacing.sm }}>
+          <Button
+            title="Agregar vehiculo"
+            icon="add-circle-outline"
+            onPress={() => navigation.navigate('VehicleForm')}
+            style={{ flex: 1 }}
+          />
+          <Button
+            title="Modelo 3D"
+            icon="cube-outline"
+            variant="secondary"
+            onPress={() =>
+              featured
+                ? navigation.navigate('Vehicle3D', { id: featured.id })
+                : navigation.navigate('VehicleForm')
+            }
+            style={{ flex: 1 }}
+          />
+        </Row>
       </Card>
+
+      {featured ? (
+        <Card style={styles.garage3dCard}>
+          <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.blockEyebrow}>TU AUTO EN 3D</Text>
+              <Text style={styles.garage3dTitle}>{vehicleTitle(featured)}</Text>
+              <Text style={styles.smallMuted}>
+                {featured.plate ? `Placa ${featured.plate}` : 'Sin placa'} ·{' '}
+                {featured.currentMileage != null
+                  ? `${featured.currentMileage.toLocaleString()} ${featured.mileageUnit}`
+                  : 'Kilometraje sin registrar'}
+              </Text>
+            </View>
+            {featured.model3d ? (
+              <Badge
+                tone={modelTone(featured.model3d.status)}
+                label={
+                  VEHICLE_3D_STATUS_LABELS[featured.model3d.status] ??
+                  featured.model3d.status
+                }
+              />
+            ) : (
+              <Badge tone="neutral" label="Sin modelo 3D" />
+            )}
+          </Row>
+
+          {items.length > 1 ? (
+            <ScrollView
+              horizontal
+              showsHorizontalScrollIndicator={false}
+              contentContainerStyle={{ gap: spacing.sm }}
+            >
+              {items.map((vehicle) => (
+                <Chip
+                  key={vehicle.id}
+                  label={[vehicle.make, vehicle.model].filter(Boolean).join(' ')}
+                  selected={vehicle.id === featured.id}
+                  onPress={() => setFeaturedId(vehicle.id)}
+                />
+              ))}
+            </ScrollView>
+          ) : null}
+
+          {featured.model3d?.modelUrl ? (
+            <Vehicle3DViewer
+              modelUrl={featured.model3d.modelUrl}
+              previewUrl={featured.model3d.previewUrl}
+              plate={featured.plate}
+              height={240}
+              showControls={false}
+            />
+          ) : featured.model3d?.previewUrl ? (
+            <Vehicle3DViewer
+              previewUrl={featured.model3d.previewUrl}
+              height={240}
+            />
+          ) : featured.primaryPhotoUrl ? (
+            <Image
+              source={{ uri: featured.primaryPhotoUrl }}
+              style={styles.featuredPhoto}
+            />
+          ) : (
+            <View style={styles.featuredEmpty}>
+              <Ionicons
+                name={featured.type === 'motorcycle' ? 'bicycle-outline' : 'car-sport-outline'}
+                size={34}
+                color={colors.primary}
+              />
+              <Text style={styles.smallMuted}>
+                Captura las 4 vistas de tu vehiculo para generar su modelo 3D.
+              </Text>
+            </View>
+          )}
+
+          <MaintenanceHealthBar
+            reminder={featured.nextReminder}
+            showHint
+          />
+
+          {!featured.nextReminder && latestRecord ? (
+            <Button
+              title="Programar proximo servicio"
+              icon="calendar-outline"
+              variant="secondary"
+              onPress={() =>
+                navigation.navigate('MaintenanceForm', {
+                  vehicleId: featured.id,
+                  recordId: latestRecord.id,
+                })
+              }
+            />
+          ) : null}
+
+          <View style={{ gap: spacing.sm }}>
+            <Input
+              label="Actualizar kilometraje"
+              value={quickMileage}
+              onChangeText={setQuickMileage}
+              keyboardType="number-pad"
+              placeholder={
+                featured.currentMileage != null
+                  ? String(featured.currentMileage)
+                  : '45000'
+              }
+              hint="Registra los km actuales para recalcular la barra de mantenimiento."
+            />
+            {quickError ? (
+              <Text style={styles.warning}>{quickError}</Text>
+            ) : null}
+            <Button
+              title="Guardar kilometraje"
+              icon="speedometer-outline"
+              small
+              loading={quickBusy}
+              disabled={!quickMileage.trim()}
+              onPress={() => void saveQuickMileage()}
+            />
+          </View>
+
+          <Row style={{ gap: spacing.sm }}>
+            <Button
+              title="Registrar mantenimiento"
+              icon="build-outline"
+              onPress={() =>
+                navigation.navigate('MaintenanceForm', {
+                  vehicleId: featured.id,
+                })
+              }
+              style={{ flex: 1 }}
+            />
+            <Button
+              title="Ver ficha"
+              icon="car-outline"
+              variant="secondary"
+              onPress={() =>
+                navigation.navigate('VehicleDetail', { id: featured.id })
+              }
+              style={{ flex: 1 }}
+            />
+          </Row>
+        </Card>
+      ) : null}
 
       {vehicles.loading && !vehicles.data ? <LoadingView /> : null}
       {vehicles.error ? (
@@ -428,30 +641,11 @@ export const GarageListScreen: React.FC = () => {
               color={colors.textMuted}
             />
           </Row>
-          {vehicle.nextReminder ? (
-            <Row style={{ gap: spacing.sm, alignItems: 'center' }}>
-              <StatusLight
-                level={maintenanceLevel(
-                  vehicle.nextReminder.remainingKm,
-                  vehicle.nextReminder.remainingDays,
-                  vehicle.nextReminder.status,
-                )}
-              />
-              <Text style={styles.smallMuted}>
-                {vehicle.nextReminder.label}
-                {vehicle.nextReminder.remainingKm != null
-                  ? ` · faltan ${vehicle.nextReminder.remainingKm.toLocaleString()} km`
-                  : ''}
-              </Text>
-              <Badge
-                tone={reminderTone(vehicle.nextReminder.status)}
-                label={
-                  MAINTENANCE_RECOMMENDATION_STATUS_LABELS[
-                    vehicle.nextReminder.status
-                  ] ?? vehicle.nextReminder.status
-                }
-              />
-            </Row>
+          <MaintenanceHealthBar reminder={vehicle.nextReminder} compact />
+          {vehicle.nextReminder?.label ? (
+            <Text style={styles.smallMuted} numberOfLines={1}>
+              {vehicle.nextReminder.label}
+            </Text>
           ) : null}
         </Card>
       ))}
@@ -953,30 +1147,7 @@ export const VehicleDetailScreen: React.FC<RootScreenProps<'VehicleDetail'>> = (
               : 'Sin registrar'
           }
         />
-        {data.nextReminder ? (
-          <Row style={{ gap: spacing.sm, alignItems: 'center' }}>
-            <StatusLight
-              level={maintenanceLevel(
-                data.nextReminder.remainingKm,
-                data.nextReminder.remainingDays,
-                data.nextReminder.status,
-              )}
-              showLabel
-            />
-            <Text style={styles.smallMuted}>
-              Proximo servicio:{' '}
-              {MAINTENANCE_RECOMMENDATION_STATUS_LABELS[
-                data.nextReminder.status
-              ] ?? data.nextReminder.status}
-              {data.nextReminder.remainingKm != null
-                ? ` · faltan ${data.nextReminder.remainingKm.toLocaleString()} km`
-                : ''}
-              {data.nextReminder.remainingDays != null
-                ? ` · ${data.nextReminder.remainingDays} dias`
-                : ''}
-            </Text>
-          </Row>
-        ) : null}
+        <MaintenanceHealthBar reminder={data.nextReminder} showHint />
         <Row style={styles.colorRow}>
           <View
             style={[
@@ -2528,16 +2699,47 @@ export const AssistantChatScreen: React.FC<
   );
 };
 
-const emptyPayload = (): MaintenancePayload => ({
-  type: 'oil_change',
-  description: '',
-  performedAt: todayIso(),
-  mileageAtService: null,
-  products: [],
-  parts: [],
-  nextIntervalKm: null,
-  nextIntervalMonths: null,
-});
+/**
+ * Sugerencias editables para que el proximo servicio quede programado y la
+ * barra de salud se active. No sustituyen al manual del fabricante.
+ */
+const SUGGESTED_NEXT_INTERVALS: Partial<
+  Record<MaintenanceType, { km?: number; months?: number }>
+> = {
+  oil_change: { km: 5000, months: 6 },
+  oil_filter: { km: 5000, months: 6 },
+  air_filter: { km: 15000, months: 12 },
+  fuel_filter: { km: 30000, months: 24 },
+  brakes: { km: 20000, months: 12 },
+  tires: { km: 10000, months: 12 },
+  battery: { months: 24 },
+  spark_plugs: { km: 30000 },
+  coolant: { months: 24 },
+  brake_fluid: { months: 24 },
+  transmission: { km: 40000, months: 24 },
+};
+
+const suggestedIntervals = (type: MaintenanceType) => {
+  const suggestion = SUGGESTED_NEXT_INTERVALS[type];
+  return {
+    km: suggestion?.km ?? null,
+    months: suggestion?.months ?? null,
+  };
+};
+
+const emptyPayload = (type: MaintenanceType = 'oil_change'): MaintenancePayload => {
+  const suggestion = suggestedIntervals(type);
+  return {
+    type,
+    description: '',
+    performedAt: todayIso(),
+    mileageAtService: null,
+    products: [],
+    parts: [],
+    nextIntervalKm: suggestion.km,
+    nextIntervalMonths: suggestion.months,
+  };
+};
 
 export const MaintenanceFormScreen: React.FC<
   RootScreenProps<'MaintenanceForm'>
@@ -2564,7 +2766,13 @@ export const MaintenanceFormScreen: React.FC<
 
   const changeType = (type: MaintenanceType) => {
     const next = maintenanceFieldsFor(type);
-    setPayload((current) => ({ ...current, type }));
+    const suggestion = suggestedIntervals(type);
+    setPayload((current) => ({
+      ...current,
+      type,
+      nextIntervalKm: suggestion.km,
+      nextIntervalMonths: suggestion.months,
+    }));
     if (!next.product) {
       setProductName('');
       setProductBrand('');
@@ -2578,6 +2786,7 @@ export const MaintenanceFormScreen: React.FC<
   useEffect(() => {
     if (!existing || loadedId === existing.id) return;
     setLoadedId(existing.id);
+    const suggestion = suggestedIntervals(existing.type);
     setPayload({
       type: existing.type,
       description: existing.description,
@@ -2585,8 +2794,8 @@ export const MaintenanceFormScreen: React.FC<
       mileageAtService: existing.mileageAtService ?? null,
       products: existing.products,
       parts: existing.parts,
-      nextIntervalKm: existing.nextIntervalKm ?? null,
-      nextIntervalMonths: existing.nextIntervalMonths ?? null,
+      nextIntervalKm: existing.nextIntervalKm ?? suggestion.km,
+      nextIntervalMonths: existing.nextIntervalMonths ?? suggestion.months,
     });
     setProductName(existing.products[0]?.name ?? '');
     setProductBrand(existing.products[0]?.brand ?? '');
@@ -2745,6 +2954,11 @@ export const MaintenanceFormScreen: React.FC<
             />
           </View>
         </Row>
+        <Text style={styles.smallMuted}>
+          Los intervalos se completan con una sugerencia editable. Ajustalos al
+          manual de tu vehiculo o a lo indicado por el profesional: con ellos se
+          calcula la barra de salud del mantenimiento.
+        </Text>
       </Card>
 
       {fields.product || fields.part ? (
@@ -2803,6 +3017,44 @@ export const MaintenanceFormScreen: React.FC<
 };
 
 const styles = StyleSheet.create({
+  garage3dCard: {
+    gap: spacing.md,
+    padding: spacing.md,
+    borderWidth: 1,
+    borderColor: colors.primarySoft,
+    backgroundColor: colors.surfaceMuted,
+    overflow: 'hidden',
+  },
+  garage3dTitle: {
+    color: colors.text,
+    fontSize: 19,
+    fontWeight: '800',
+    letterSpacing: -0.3,
+  },
+  featuredPhoto: {
+    width: '100%',
+    height: 240,
+    borderRadius: radius.md,
+    backgroundColor: colors.surfaceAlt,
+  },
+  featuredEmpty: {
+    height: 200,
+    borderRadius: radius.md,
+    borderWidth: 1,
+    borderStyle: 'dashed',
+    borderColor: colors.borderStrong,
+    backgroundColor: colors.surfaceAlt,
+    alignItems: 'center',
+    justifyContent: 'center',
+    gap: spacing.sm,
+    padding: spacing.lg,
+  },
+  blockEyebrow: {
+    color: colors.accentStrong,
+    fontSize: 10,
+    fontWeight: '800',
+    letterSpacing: 1.2,
+  },
   bold: {
     fontWeight: '700',
     color: colors.text,

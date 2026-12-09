@@ -7,7 +7,12 @@ import {
   type MaintenanceReminder,
   type VehiclePhotoView,
 } from '@skillfinder/shared';
-import { MaintenanceRecommendation, Vehicle, Vehicle3DModel } from '../models';
+import {
+  MaintenanceRecord,
+  MaintenanceRecommendation,
+  Vehicle,
+  Vehicle3DModel,
+} from '../models';
 import { asyncHandler } from '../utils/asyncHandler';
 import { ApiError } from '../utils/errors';
 import {
@@ -111,8 +116,13 @@ const nextReminderFor = async (
         (b.evaluation.remainingKm ?? Number.MAX_SAFE_INTEGER),
   );
   const top = evaluated[0];
+  const record = top.recommendation.maintenanceRecordId
+    ? await MaintenanceRecord.findById(
+        top.recommendation.maintenanceRecordId,
+      ).lean()
+    : null;
   return mapMaintenanceReminder(
-    null,
+    record,
     top.recommendation,
     top.evaluation.status,
     top.evaluation.remainingKm,

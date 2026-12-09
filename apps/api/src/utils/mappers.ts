@@ -185,7 +185,19 @@ export const mapBookingMessage = (message: any): BookingMessage => ({
   senderId: idOf(valueOf(message.senderId)),
   senderName: message.senderName ?? '',
   senderRole: message.senderRole,
-  message: message.message,
+  kind: message.kind === 'quote' ? 'quote' : 'text',
+  message: message.message ?? '',
+  quote: message.quote
+    ? {
+        description: message.quote.description,
+        amount: message.quote.amount,
+        currency: message.quote.currency ?? 'BOB',
+        status: message.quote.status ?? 'pending',
+        respondedAt: isoOrNull(message.quote.respondedAt),
+        respondedByName: message.quote.respondedByName ?? null,
+        responseNote: message.quote.responseNote ?? null,
+      }
+    : null,
   createdAt: new Date(message.createdAt).toISOString(),
 });
 

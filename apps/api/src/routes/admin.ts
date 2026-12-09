@@ -28,6 +28,22 @@ import {
 import { requireAuth, requireRole } from '../middlewares/auth';
 import { validate } from '../middlewares/validate';
 import {
+  clearDemandSeries,
+  editDemandObservation,
+  exportDemandForecast,
+  getDemandForecast,
+  listDemandObservationsHandler,
+  loadDemoDemand,
+  removeDemandObservation,
+  saveDemandObservation,
+} from '../controllers/adminAnalyticsController';
+import {
+  demandDemoSeriesSchema,
+  demandForecastQuerySchema,
+  demandObservationListQuerySchema,
+  demandObservationSchema,
+} from '../validators/analytics';
+import {
   listVerificationsAdmin,
   reviewVerificationHandler,
 } from '../controllers/professionalVerificationController';
@@ -59,6 +75,43 @@ router.use(requireAuth, requireRole('ADMIN'));
 router.get('/dashboard', dashboard);
 router.get('/stats', dashboard);
 router.get('/metrics/grafana', metricsGrafana);
+
+router.get(
+  '/analytics/demand-forecast/export',
+  validate({ query: demandForecastQuerySchema }),
+  exportDemandForecast,
+);
+router.get(
+  '/analytics/demand-forecast',
+  validate({ query: demandForecastQuerySchema }),
+  getDemandForecast,
+);
+router.get(
+  '/analytics/demand-observations',
+  validate({ query: demandObservationListQuerySchema }),
+  listDemandObservationsHandler,
+);
+router.post(
+  '/analytics/demand-observations/demo',
+  validate({ body: demandDemoSeriesSchema }),
+  loadDemoDemand,
+);
+router.post(
+  '/analytics/demand-observations',
+  validate({ body: demandObservationSchema }),
+  saveDemandObservation,
+);
+router.put(
+  '/analytics/demand-observations/:id',
+  validate({ params: idParamsSchema, body: demandObservationSchema }),
+  editDemandObservation,
+);
+router.delete(
+  '/analytics/demand-observations/:id',
+  validate({ params: idParamsSchema }),
+  removeDemandObservation,
+);
+router.delete('/analytics/demand-observations', clearDemandSeries);
 
 router.get(
   '/professionals/pending',

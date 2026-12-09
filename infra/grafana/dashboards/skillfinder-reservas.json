@@ -15,7 +15,7 @@
       }
     ]
   },
-  "description": "Estado de reservas, embudo, evolucion mensual, actividad semanal y demanda por distrito.",
+  "description": "Historial de reservas por cliente y profesional, actividad diaria, embudo y demanda por distrito.",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
@@ -40,10 +40,22 @@
       "keepTime": true,
       "tags": [],
       "targetBlank": false,
-      "title": "Usuarios",
-      "tooltip": "Ir a Usuarios",
+      "title": "Personas",
+      "tooltip": "Ir a Personas",
       "type": "link",
       "url": "/d/skillfinder-usuarios"
+    },
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Mantenimientos",
+      "tooltip": "Ir a Mantenimientos",
+      "type": "link",
+      "url": "/d/skillfinder-mantenimientos"
     },
     {
       "asDropdown": false,
@@ -335,13 +347,547 @@
     {
       "id": 5,
       "type": "row",
-      "title": "Evolucion en el tiempo",
+      "title": "Historial de reservas por persona",
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
         "y": 9
+      },
+      "panels": []
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "fg44r1a0qaqrkd"
+      },
+      "description": "Historial real de reservas con fecha de servicio, cliente, profesional y vehiculo. Usa los filtros Profesional y Cliente.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto",
+              "wrapText": false
+            },
+            "inspect": false,
+            "filterable": false
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 13,
+        "w": 24,
+        "x": 0,
+        "y": 10
+      },
+      "id": 6,
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "enablePagination": true,
+        "minColumnWidth": 110,
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "countRows": false,
+          "fields": ""
+        },
+        "sortBy": [
+          {
+            "displayName": "Fecha del servicio",
+            "desc": true
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "fg44r1a0qaqrkd"
+          },
+          "editorMode": "code",
+          "expr": "skillfinder_booking_history{professional=~\"$profesional\", customer=~\"$cliente\"}",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "refId": "A"
+        }
+      ],
+      "title": "Quien reservo, quien atendio y cuando",
+      "type": "table",
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "instance": true,
+              "job": true,
+              "__name__": true,
+              "booking_id": true,
+              "created": true,
+              "Value": true
+            },
+            "renameByName": {
+              "scheduled": "Fecha del servicio",
+              "service": "Servicio",
+              "customer": "Cliente",
+              "professional": "Profesional",
+              "vehicle": "Vehiculo",
+              "status": "Estado"
+            },
+            "indexByName": {
+              "scheduled": 0,
+              "service": 1,
+              "customer": 2,
+              "professional": 3,
+              "vehicle": 4,
+              "status": 5
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 7,
+      "type": "row",
+      "title": "Actividad por fecha",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 23
+      },
+      "panels": []
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "fg44r1a0qaqrkd"
+      },
+      "description": "Volumen diario de reservas con fecha de servicio.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "noValue": "0",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#73BF69",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 24
+      },
+      "id": 8,
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "auto",
+        "sizing": "auto",
+        "minVizHeight": 16,
+        "minVizWidth": 8,
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "fg44r1a0qaqrkd"
+          },
+          "editorMode": "code",
+          "expr": "sum by (date) (skillfinder_bookings_by_day)",
+          "instant": true,
+          "range": false,
+          "format": "time_series",
+          "refId": "A",
+          "legendFormat": "{{date}}"
+        }
+      ],
+      "title": "Reservas por dia · ultimos 30 dias",
+      "type": "bargauge"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "fg44r1a0qaqrkd"
+      },
+      "description": "Detalle diario por estado para los ultimos 30 dias.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto",
+              "wrapText": false
+            },
+            "inspect": false,
+            "filterable": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Reservas"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 24
+      },
+      "id": 9,
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "enablePagination": true,
+        "minColumnWidth": 100,
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "countRows": false,
+          "fields": ""
+        },
+        "sortBy": [
+          {
+            "displayName": "Fecha",
+            "desc": true
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "fg44r1a0qaqrkd"
+          },
+          "editorMode": "code",
+          "expr": "skillfinder_bookings_by_day",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "refId": "A"
+        }
+      ],
+      "title": "Reservas por dia y estado",
+      "type": "table",
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "instance": true,
+              "job": true,
+              "__name__": true
+            },
+            "renameByName": {
+              "date": "Fecha",
+              "status": "Estado",
+              "Value": "Reservas"
+            },
+            "indexByName": {
+              "date": 0,
+              "status": 1,
+              "Value": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 10,
+      "type": "row",
+      "title": "Quien reserva y quien atiende",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 32
+      },
+      "panels": []
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "fg44r1a0qaqrkd"
+      },
+      "description": "Cada profesional con la cantidad de reservas en cada estado.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto",
+              "wrapText": false
+            },
+            "inspect": false,
+            "filterable": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Reservas"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 0,
+        "y": 33
+      },
+      "id": 11,
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "enablePagination": true,
+        "minColumnWidth": 100,
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "countRows": false,
+          "fields": ""
+        },
+        "sortBy": [
+          {
+            "displayName": "Reservas",
+            "desc": true
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "fg44r1a0qaqrkd"
+          },
+          "editorMode": "code",
+          "expr": "skillfinder_bookings_by_professional{professional=~\"$profesional\"}",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "refId": "A"
+        }
+      ],
+      "title": "Reservas por profesional y estado",
+      "type": "table",
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "instance": true,
+              "job": true,
+              "__name__": true
+            },
+            "renameByName": {
+              "professional": "Profesional",
+              "status": "Estado",
+              "Value": "Reservas"
+            },
+            "indexByName": {
+              "professional": 0,
+              "status": 1,
+              "Value": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "fg44r1a0qaqrkd"
+      },
+      "description": "Cada cliente con la cantidad de reservas en cada estado.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto",
+              "wrapText": false
+            },
+            "inspect": false,
+            "filterable": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Reservas"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 12,
+        "x": 12,
+        "y": 33
+      },
+      "id": 12,
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "enablePagination": true,
+        "minColumnWidth": 100,
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "countRows": false,
+          "fields": ""
+        },
+        "sortBy": [
+          {
+            "displayName": "Reservas",
+            "desc": true
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "fg44r1a0qaqrkd"
+          },
+          "editorMode": "code",
+          "expr": "skillfinder_bookings_by_customer{customer=~\"$cliente\"}",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "refId": "A"
+        }
+      ],
+      "title": "Reservas por cliente y estado",
+      "type": "table",
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "instance": true,
+              "job": true,
+              "__name__": true
+            },
+            "renameByName": {
+              "customer": "Cliente",
+              "status": "Estado",
+              "Value": "Reservas"
+            },
+            "indexByName": {
+              "customer": 0,
+              "status": 1,
+              "Value": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "row",
+      "title": "Evolucion mensual y semanal",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 43
       },
       "panels": []
     },
@@ -396,9 +942,9 @@
         "h": 9,
         "w": 12,
         "x": 0,
-        "y": 10
+        "y": 44
       },
-      "id": 6,
+      "id": 14,
       "options": {
         "showHeader": true,
         "cellHeight": "sm",
@@ -503,9 +1049,9 @@
         "h": 9,
         "w": 12,
         "x": 12,
-        "y": 10
+        "y": 44
       },
-      "id": 7,
+      "id": 15,
       "options": {
         "reduceOptions": {
           "calcs": [
@@ -548,7 +1094,7 @@
       "type": "bargauge"
     },
     {
-      "id": 8,
+      "id": 16,
       "type": "row",
       "title": "Demanda por distrito",
       "collapsed": false,
@@ -556,7 +1102,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 19
+        "y": 53
       },
       "panels": []
     },
@@ -591,9 +1137,9 @@
         "h": 5,
         "w": 12,
         "x": 0,
-        "y": 20
+        "y": 54
       },
-      "id": 9,
+      "id": 17,
       "options": {
         "reduceOptions": {
           "calcs": [
@@ -658,9 +1204,9 @@
         "h": 5,
         "w": 12,
         "x": 12,
-        "y": 20
+        "y": 54
       },
-      "id": 10,
+      "id": 18,
       "options": {
         "reduceOptions": {
           "calcs": [
@@ -733,9 +1279,9 @@
         "h": 5,
         "w": 24,
         "x": 0,
-        "y": 25
+        "y": 59
       },
-      "id": 12,
+      "id": 19,
       "options": {
         "showHeader": true,
         "cellHeight": "sm",
@@ -809,12 +1355,12 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 4,
+        "h": 5,
         "w": 24,
         "x": 0,
-        "y": 30
+        "y": 64
       },
-      "id": 13,
+      "id": 20,
       "options": {
         "mode": "markdown",
         "code": {
@@ -822,10 +1368,10 @@
           "showLineNumbers": false,
           "showMiniMap": false
         },
-        "content": "La demanda por distrito solo se publica cuando el grupo alcanza el minimo configurado en `GRAFANA_MIN_DISTRICT_RECORDS` (por defecto, 5 reservas). No se exportan coordenadas, direcciones, telefonos ni datos personales."
+        "content": "**Historial por persona:** usa los filtros **Profesional** y **Cliente** para ver solo las reservas de una persona. La tabla muestra fecha, servicio, cliente, profesional, vehiculo y estado.\n\n**Demanda por distrito:** solo se publica cuando el grupo alcanza el minimo configurado en `GRAFANA_MIN_DISTRICT_RECORDS` (por defecto, 5 reservas). No se exportan coordenadas, direcciones, telefonos ni datos personales."
       },
       "targets": [],
-      "title": "Privacidad de los datos",
+      "title": "Privacidad y lectura",
       "type": "text"
     }
   ],
@@ -838,10 +1384,69 @@
     "reservas"
   ],
   "templating": {
-    "list": []
+    "list": [
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": "Todos",
+          "value": "$__all"
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "fg44r1a0qaqrkd"
+        },
+        "definition": "label_values(skillfinder_booking_history, professional)",
+        "description": "Filtra reservas y servicios por profesional.",
+        "hide": 0,
+        "includeAll": true,
+        "label": "Profesional",
+        "multi": false,
+        "name": "profesional",
+        "options": [],
+        "query": {
+          "query": "label_values(skillfinder_booking_history, professional)",
+          "refId": "StandardVariableQuery"
+        },
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
+      },
+      {
+        "allValue": ".*",
+        "current": {
+          "selected": true,
+          "text": "Todos",
+          "value": "$__all"
+        },
+        "datasource": {
+          "type": "prometheus",
+          "uid": "fg44r1a0qaqrkd"
+        },
+        "definition": "label_values(skillfinder_booking_history, customer)",
+        "description": "Filtra el historial por cliente.",
+        "hide": 0,
+        "includeAll": true,
+        "label": "Cliente",
+        "multi": false,
+        "name": "cliente",
+        "options": [],
+        "query": {
+          "query": "label_values(skillfinder_booking_history, customer)",
+          "refId": "StandardVariableQuery"
+        },
+        "refresh": 1,
+        "regex": "",
+        "skipUrlSync": false,
+        "sort": 1,
+        "type": "query"
+      }
+    ]
   },
   "time": {
-    "from": "now-30d",
+    "from": "now-90d",
     "to": "now"
   },
   "timepicker": {},

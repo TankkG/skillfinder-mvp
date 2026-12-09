@@ -46,6 +46,14 @@ import type {
   ConversationListResponse,
   CreateServicePayload,
   CreateVehiclePayload,
+  DemandClearResponse,
+  DemandDemoResponse,
+  DemandForecastResponse,
+  DemandObservationListResponse,
+  DemandObservationPayload,
+  DemandObservationResponse,
+  DemandSource,
+  DemandBasis,
   FaqResponse,
   MaintenanceListResponse,
   MaintenancePayload,
@@ -272,6 +280,26 @@ export const bookingsApi = {
     api.post<{ message: BookingMessage }>(`/bookings/${id}/messages`, {
       message,
     }),
+  sendQuote: (
+    id: string,
+    payload: {
+      description: string;
+      amount: number;
+      currency?: string;
+      message?: string;
+    },
+  ) =>
+    api.post<{ message: BookingMessage }>(`/bookings/${id}/quotes`, payload),
+  respondQuote: (
+    id: string,
+    messageId: string,
+    decision: 'accepted' | 'rejected',
+    note?: string,
+  ) =>
+    api.post<{ message: BookingMessage }>(
+      `/bookings/${id}/quotes/${messageId}/respond`,
+      { decision, note },
+    ),
   proposeMaintenance: (id: string, payload: MaintenancePayload) =>
     api.post<MaintenanceProposalResponse>(
       `/bookings/${id}/maintenance-proposals`,
@@ -447,6 +475,42 @@ export const reportsApi = {
 export const adminApi = {
   dashboard: () => api.get<AdminDashboardResponse>('/admin/dashboard'),
   metrics: () => api.get<AdminMetricsResponse>('/admin/metrics/grafana'),
+  demandForecast: (params: {
+    source?: DemandSource;
+    basis?: DemandBasis;
+    months?: number;
+    horizon?: number;
+  } = {}) =>
+    api.get<DemandForecastResponse>(
+      '/admin/analytics/demand-forecast',
+      params,
+    ),
+  loadDemoDemand: (months = 12) =>
+    api.post<DemandDemoResponse>(
+      '/admin/analytics/demand-observations/demo',
+      { months },
+    ),
+  clearDemandSeries: () =>
+    api.delete<DemandClearResponse>('/admin/analytics/demand-observations'),
+  demandObservations: (months = 36) =>
+    api.get<DemandObservationListResponse>(
+      '/admin/analytics/demand-observations',
+      { months },
+    ),
+  saveDemandObservation: (payload: DemandObservationPayload) =>
+    api.post<DemandObservationResponse>(
+      '/admin/analytics/demand-observations',
+      payload,
+    ),
+  updateDemandObservation: (id: string, payload: DemandObservationPayload) =>
+    api.put<DemandObservationResponse>(
+      `/admin/analytics/demand-observations/${id}`,
+      payload,
+    ),
+  deleteDemandObservation: (id: string) =>
+    api.delete<{ message: string; deleted: number }>(
+      `/admin/analytics/demand-observations/${id}`,
+    ),
   pendingProfessionals: (page = 1) =>
     api.get<Paginated<ProfessionalProfile>>('/admin/professionals/pending', {
       page,

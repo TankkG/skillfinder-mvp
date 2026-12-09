@@ -1,6 +1,8 @@
 import type {
   AIDraftStatus,
   AIMessageRole,
+  BookingMessageKind,
+  BookingQuoteStatus,
   BookingStatus,
   ContentKind,
   DayStatus,
@@ -185,6 +187,17 @@ export interface Booking {
   vehicle?: BookingVehicleSummary | null;
   vehicleSharing?: BookingVehicleSharing | null;
   pendingMaintenanceProposal?: MaintenanceRecord | null;
+  bookingMaintenance?: MaintenanceRecord[];
+}
+
+export interface BookingQuote {
+  description: string;
+  amount: number;
+  currency: string;
+  status: BookingQuoteStatus;
+  respondedAt?: string | null;
+  respondedByName?: string | null;
+  responseNote?: string | null;
 }
 
 export interface BookingMessage {
@@ -193,7 +206,9 @@ export interface BookingMessage {
   senderId: string;
   senderName?: string;
   senderRole: Role;
+  kind: BookingMessageKind;
   message: string;
+  quote?: BookingQuote | null;
   createdAt: string;
 }
 

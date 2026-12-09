@@ -864,6 +864,7 @@ export const AdminMoreScreen: React.FC = () => {
       [
         ['people-outline', 'Usuarios', 'AdminUsers'],
         ['people-circle-outline', 'Profesionales', 'AdminProfessionals'],
+        ['trending-up-outline', 'Prediccion de demanda', 'AdminForecast'],
         ['shield-checkmark-outline', 'Verificaciones', 'AdminVerifications'],
         ['pricetags-outline', 'Categorias', 'AdminCategories'],
         ['document-text-outline', 'Contenido y FAQ', 'AdminContent'],

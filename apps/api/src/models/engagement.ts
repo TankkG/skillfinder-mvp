@@ -58,6 +58,23 @@ favoriteSchema.index(
 export type FavoriteDoc = InferSchemaType<typeof favoriteSchema>;
 export const Favorite = model('Favorite', favoriteSchema);
 
+const bookingQuoteSchema = new Schema(
+  {
+    description: { type: String, required: true, maxlength: 500 },
+    amount: { type: Number, required: true, min: 0.01 },
+    currency: { type: String, default: 'BOB', maxlength: 8 },
+    status: {
+      type: String,
+      enum: ['pending', 'accepted', 'rejected'],
+      default: 'pending',
+    },
+    respondedAt: { type: Date, default: null },
+    respondedByName: { type: String, default: null, maxlength: 160 },
+    responseNote: { type: String, default: null, maxlength: 500 },
+  },
+  { _id: false },
+);
+
 const bookingMessageSchema = new Schema(
   {
     bookingId: {
@@ -78,7 +95,14 @@ const bookingMessageSchema = new Schema(
       enum: Object.values(ROLES),
       required: true,
     },
-    message: { type: String, required: true, maxlength: 1000 },
+    kind: {
+      type: String,
+      enum: ['text', 'quote'],
+      default: 'text',
+      required: true,
+    },
+    message: { type: String, default: '', maxlength: 1000 },
+    quote: { type: bookingQuoteSchema, default: null },
     ...timestampFields,
   },
   baseSchemaOptions,

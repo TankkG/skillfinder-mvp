@@ -61,6 +61,29 @@ export const CLOSED_BOOKING_STATUSES: BookingStatus[] = [
   BOOKING_STATUSES.NO_SHOW,
 ];
 
+export const BOOKING_MESSAGE_KINDS = {
+  TEXT: 'text',
+  QUOTE: 'quote',
+} as const;
+export type BookingMessageKind =
+  (typeof BOOKING_MESSAGE_KINDS)[keyof typeof BOOKING_MESSAGE_KINDS];
+
+export const BOOKING_QUOTE_STATUSES = {
+  PENDING: 'pending',
+  ACCEPTED: 'accepted',
+  REJECTED: 'rejected',
+} as const;
+export type BookingQuoteStatus =
+  (typeof BOOKING_QUOTE_STATUSES)[keyof typeof BOOKING_QUOTE_STATUSES];
+
+export const BOOKING_QUOTE_STATUS_LABELS: Record<BookingQuoteStatus, string> = {
+  pending: 'Pendiente de respuesta',
+  accepted: 'Aceptada',
+  rejected: 'Rechazada',
+};
+
+export const BOOKING_CURRENCY = 'BOB';
+
 export const EXCEPTION_TYPES = {
   BLOCKED: 'BLOCKED',
   SPECIAL_HOURS: 'SPECIAL_HOURS',

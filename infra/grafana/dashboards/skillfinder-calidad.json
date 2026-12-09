@@ -40,8 +40,8 @@
       "keepTime": true,
       "tags": [],
       "targetBlank": false,
-      "title": "Usuarios",
-      "tooltip": "Ir a Usuarios",
+      "title": "Personas",
+      "tooltip": "Ir a Personas",
       "type": "link",
       "url": "/d/skillfinder-usuarios"
     },
@@ -56,6 +56,18 @@
       "tooltip": "Ir a Reservas",
       "type": "link",
       "url": "/d/skillfinder-reservas"
+    },
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Mantenimientos",
+      "tooltip": "Ir a Mantenimientos",
+      "type": "link",
+      "url": "/d/skillfinder-mantenimientos"
     },
     {
       "asDropdown": false,
@@ -598,6 +610,134 @@
       "type": "stat"
     },
     {
+      "id": 30,
+      "type": "row",
+      "title": "Quien califico a quien y cuando",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 11
+      },
+      "panels": []
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "fg44r1a0qaqrkd"
+      },
+      "description": "Fecha, autor, destinatario, direccion y puntuacion de cada resena publicada.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto",
+              "wrapText": false
+            },
+            "inspect": false,
+            "filterable": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Puntuacion"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "none"
+              },
+              {
+                "id": "decimals",
+                "value": 0
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 13,
+        "w": 24,
+        "x": 0,
+        "y": 12
+      },
+      "id": 31,
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "enablePagination": true,
+        "minColumnWidth": 110,
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "countRows": false,
+          "fields": ""
+        },
+        "sortBy": [
+          {
+            "displayName": "Fecha",
+            "desc": true
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "fg44r1a0qaqrkd"
+          },
+          "editorMode": "code",
+          "expr": "skillfinder_review_history",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "refId": "A"
+        }
+      ],
+      "title": "Historial de resenas por persona",
+      "type": "table",
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "instance": true,
+              "job": true,
+              "__name__": true,
+              "review_id": true
+            },
+            "renameByName": {
+              "date": "Fecha",
+              "reviewer": "Califico",
+              "reviewee": "Recibio",
+              "direction": "Direccion",
+              "Value": "Puntuacion"
+            },
+            "indexByName": {
+              "date": 0,
+              "reviewer": 1,
+              "reviewee": 2,
+              "direction": 3,
+              "Value": 4
+            }
+          }
+        }
+      ]
+    },
+    {
       "id": 10,
       "type": "row",
       "title": "Distribucion de calificaciones",
@@ -606,7 +746,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 11
+        "y": 26
       },
       "panels": []
     },
@@ -636,7 +776,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 12
+        "y": 27
       },
       "id": 11,
       "options": {
@@ -738,7 +878,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 20
+        "y": 35
       },
       "id": 12,
       "options": {
@@ -829,7 +969,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 28
+        "y": 43
       },
       "panels": []
     },
@@ -864,7 +1004,7 @@
         "h": 5,
         "w": 8,
         "x": 0,
-        "y": 29
+        "y": 44
       },
       "id": 14,
       "options": {
@@ -931,7 +1071,7 @@
         "h": 5,
         "w": 8,
         "x": 8,
-        "y": 29
+        "y": 44
       },
       "id": 15,
       "options": {
@@ -998,7 +1138,7 @@
         "h": 5,
         "w": 8,
         "x": 16,
-        "y": 29
+        "y": 44
       },
       "id": 16,
       "options": {
@@ -1045,10 +1185,10 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 4,
+        "h": 5,
         "w": 24,
         "x": 0,
-        "y": 34
+        "y": 49
       },
       "id": 17,
       "options": {
@@ -1058,7 +1198,7 @@
           "showLineNumbers": false,
           "showMiniMap": false
         },
-        "content": "Las calificaciones se calculan solo con resenas **PUBLISHED**.\n\nLa **calificacion bidireccional** mide servicios completados donde el cliente y el profesional se calificaron mutuamente.\n\nLa **satisfaccion post-servicio** es un indicador proxy basado en resenas vinculadas a reservas completadas."
+        "content": "Las calificaciones se calculan solo con resenas **PUBLISHED**.\n\nEl **historial por persona** muestra quien califico a quien, la fecha y la puntuacion; usa la tabla para identificar casos concretos.\n\nLa **calificacion bidireccional** mide servicios completados donde el cliente y el profesional se calificaron mutuamente.\n\nLa **satisfaccion post-servicio** es un indicador proxy basado en resenas vinculadas a reservas completadas."
       },
       "targets": [],
       "title": "Criterios de lectura",
@@ -1077,7 +1217,7 @@
     "list": []
   },
   "time": {
-    "from": "now-30d",
+    "from": "now-90d",
     "to": "now"
   },
   "timepicker": {},

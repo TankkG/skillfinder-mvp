@@ -391,6 +391,87 @@ el proveedor gratuito `hunyuan3d` descrito arriba, o un servicio especializado
 npm run test:api
 ```
 
+## Prediccion de demanda (regresion lineal)
+
+El panel del administrador incluye la pestana **Prediccion**, basada en el
+prototipo de ciencia de datos de SkillFinder. Calcula una regresion lineal por
+tipo de servicio (mecanicos, chaperos, gomeros y electricistas) y proyecta las
+solicitudes de los siguientes meses.
+
+### Que muestra
+
+- Totales mensuales por categoria y servicio mas solicitado del periodo.
+- Tendencia (`creciente`, `decreciente` o `estable`), pendiente mensual,
+  intercepto, R², R² ajustado y confianza del ajuste para cada categoria.
+- Proyeccion del proximo mes y de 1, 3 o 6 meses, con rango aproximado del 95%
+  y escenarios pesimista, base y optimista.
+- Grafico con historico, recta de regresion y puntos proyectados.
+- Tabla mensual, recomendaciones automaticas y explicacion del metodo.
+
+### Diagnostico estadistico completo
+
+- **Bondad de ajuste**: R², R² ajustado y error estandar residual.
+- **Errores**: MAE, MSE, RMSE y MAPE del ajuste.
+- **Inferencia**: error estandar de pendiente e intercepto, estadistico t,
+  p-valor, estadistico F, intervalo de confianza del 95% para pendiente e
+  intercepto y clasificacion de significancia.
+- **Residuos**: grafico de barras, residuo estandarizado, suma y maximo de
+  residuos, y deteccion de valores atipicos (|residuo estandarizado| > 2).
+- **Autocorrelacion**: estadistico Durbin-Watson.
+- **Backtesting**: entrena con los primeros meses y valida contra los ultimos
+  meses reales, reportando MAE, RMSE y MAPE fuera de muestra.
+- **Escenarios**: proyeccion pesimista, base y optimista a partir del intervalo
+  de prediccion.
+- **Resumen global**: categorias significativas, R²/MAPE promedio, mejor y peor
+  ajuste, total de atipicos y MAPE de validacion.
+
+### Fuentes de datos
+
+- **Reservas reales**: agrega las reservas por mes y categoria. La fecha usada
+  puede ser la del servicio (`startAt`) o la de la solicitud (`createdAt`).
+- **Serie historica**: observaciones mensuales administradas desde el panel. Se
+  usa cuando la plataforma todavia no acumula suficientes meses de reservas.
+- **Automatico**: usa reservas reales si hay al menos 3 meses con datos; si no,
+  usa la serie historica.
+
+La serie historica se puede administrar por completo desde la pantalla: agregar,
+editar y eliminar observaciones por mes y categoria. Cada combinacion mes +
+categoria es unica. Tambien se puede cargar una **serie de ejemplo** basada en el
+prototipo; se guarda marcada como `DEMO` para que nunca se confunda con reservas
+reales, y puede limpiarse en cualquier momento. El seed tambien la carga solo si
+no existe historial previo.
+
+La pantalla permite **exportar el analisis en CSV** con resumen, historico,
+proyecciones, residuos y validacion. La API expone el mismo reporte en
+`/api/admin/analytics/demand-forecast/export`.
+
+### Endpoints
+
+- `GET /api/admin/analytics/demand-forecast?source=auto|bookings|manual&basis=service|request&months=3..36&horizon=1..12`
+- `GET /api/admin/analytics/demand-forecast/export` (mismos parametros, devuelve CSV)
+- `GET /api/admin/analytics/demand-observations?months=1..120`
+- `POST /api/admin/analytics/demand-observations` (`{ "month": "2026-01", "categoryCode": "MEC", "requests": 42, "source": "MANUAL" }`)
+- `PUT /api/admin/analytics/demand-observations/:id`
+- `DELETE /api/admin/analytics/demand-observations/:id`
+- `POST /api/admin/analytics/demand-observations/demo` (`{ "months": 12 }`)
+- `DELETE /api/admin/analytics/demand-observations`
+
+Todos requieren rol `ADMIN`. Las predicciones son estimaciones estadisticas: si
+hay pocos meses o el R² es bajo, la interfaz lo advierte y no presenta el
+resultado como una certeza.
+
+### Pruebas del modulo
+
+```bash
+npm run test:api
+```
+
+Incluye pruebas del calculo de regresion (pendiente, intercepto, R², R² ajustado,
+MAE/RMSE/MAPE, intervalos de confianza, p-valores, backtesting, series constantes
+y predicciones no negativas), del flujo administrativo (carga de la serie de
+ejemplo, modo automatico, CRUD de observaciones, exportacion CSV, limpieza y
+validacion de parametros).
+
 ## Pruebas
 
 ```bash

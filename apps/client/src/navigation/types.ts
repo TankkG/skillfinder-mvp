@@ -22,6 +22,7 @@ export type AdminTabParamList = {
   Dashboard: undefined;
   Professionals: undefined;
   Metrics: undefined;
+  Forecast: undefined;
   Reports: undefined;
   More: undefined;
 };
@@ -78,6 +79,7 @@ export type RootStackParamList = {
   AdminArea: undefined;
   AdminAudit: undefined;
   AdminMore: undefined;
+  AdminForecast: undefined;
   VehicleForm: { id?: string } | undefined;
   VehicleDetail: { id: string };
   VehicleCapture: { id: string };

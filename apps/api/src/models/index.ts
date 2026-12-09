@@ -6,3 +6,4 @@ export * from './review';
 export * from './engagement';
 export * from './system';
 export * from './garage';
+export * from './analytics';

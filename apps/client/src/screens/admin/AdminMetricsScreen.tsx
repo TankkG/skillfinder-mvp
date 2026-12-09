@@ -1,4 +1,6 @@
 import { Ionicons } from '@expo/vector-icons';
+import { useNavigation } from '@react-navigation/native';
+import type { NativeStackNavigationProp } from '@react-navigation/native-stack';
 import React, { useEffect, useMemo, useState } from 'react';
 import {
   Linking,
@@ -24,6 +26,7 @@ import {
   Title,
 } from '../../components/ui';
 import { useAsync } from '../../hooks/useAsync';
+import type { RootStackParamList } from '../../navigation/types';
 import { colors, radius, spacing } from '../../theme';
 
 /**
@@ -46,6 +49,8 @@ const Iframe = 'iframe' as unknown as React.ComponentType<{
 }>;
 
 export const AdminMetricsScreen: React.FC = () => {
+  const navigation =
+    useNavigation<NativeStackNavigationProp<RootStackParamList>>();
   const metrics = useAsync(() => adminApi.metrics(), []);
   const [selectedUid, setSelectedUid] = useState<string | null>(null);
   const [reloadKey, setReloadKey] = useState(0);
@@ -55,7 +60,12 @@ export const AdminMetricsScreen: React.FC = () => {
   useEffect(() => {
     if (!selectedUid && dashboards.length > 0) {
       const preferred =
-        dashboards.find((dashboard) => dashboard.embedUrl) ?? dashboards[0];
+        dashboards.find(
+          (dashboard) =>
+            dashboard.uid === 'skillfinder-usuarios' && dashboard.embedUrl,
+        ) ??
+        dashboards.find((dashboard) => dashboard.embedUrl) ??
+        dashboards[0];
       setSelectedUid(preferred.uid);
     }
   }, [dashboards, selectedUid]);
@@ -123,6 +133,24 @@ export const AdminMetricsScreen: React.FC = () => {
           small
           variant="secondary"
           onPress={() => void metrics.reload()}
+        />
+      </Card>
+
+      <Card style={{ gap: spacing.sm }}>
+        <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+          <View style={{ flex: 1 }}>
+            <Text style={styles.bold}>Prediccion de demanda</Text>
+            <Muted>
+              Calculo propio de SkillFinder con regresion lineal por categoria,
+              independiente de los paneles de Grafana.
+            </Muted>
+          </View>
+          <Ionicons name="trending-up-outline" size={26} color={colors.primary} />
+        </Row>
+        <Button
+          title="Abrir regresion lineal"
+          icon="analytics-outline"
+          onPress={() => navigation.navigate('AdminForecast')}
         />
       </Card>
 

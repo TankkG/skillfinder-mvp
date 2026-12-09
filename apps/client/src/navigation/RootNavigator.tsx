@@ -82,6 +82,7 @@ import {
   AdminReviewsScreen,
 } from '../screens/admin/AdminConfigScreens';
 import { AdminVerificationsScreen } from '../screens/admin/AdminVerificationScreens';
+import { AdminForecastScreen } from '../screens/admin/AdminForecastScreen';
 const Stack = createNativeStackNavigator<RootStackParamList>();
 
 const navTheme: Theme = {
@@ -376,6 +377,11 @@ export default function RootNavigator() {
               name="AdminVerifications"
               component={AdminVerificationsScreen}
               options={{ title: 'Verificaciones de negocio' }}
+            />
+            <Stack.Screen
+              name="AdminForecast"
+              component={AdminForecastScreen}
+              options={{ title: 'Prediccion de demanda' }}
             />
           </>
         )}

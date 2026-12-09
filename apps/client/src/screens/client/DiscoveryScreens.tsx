@@ -21,6 +21,7 @@ import { useAuth } from '../../auth/AuthContext';
 import { catalogApi, favoritesApi, professionalsApi, notificationsApi } from '../../api/services';
 import MapView from '../../components/MapView';
 import type { LatLng } from '../../components/MapView.types';
+import { HomeShowcase } from '../../components/HomeShowcase';
 import { ProfessionalCard } from '../../components/ProfessionalCard';
 import { ProfessionalLocationCard } from '../../components/ProfessionalLocationCard';
 import {
@@ -200,6 +201,8 @@ export const ClientHomeScreen: React.FC = () => {
             </Text>
             <Ionicons name="options-outline" size={18} color={colors.textMuted} />
           </Pressable>
+
+          <HomeShowcase />
 
           <View style={styles.homeSection}>
             <Row style={{ justifyContent: 'space-between', alignItems: 'flex-end' }}>

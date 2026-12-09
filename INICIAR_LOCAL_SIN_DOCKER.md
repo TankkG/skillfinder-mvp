@@ -108,7 +108,7 @@ Con la API ya funcionando, abre otra PowerShell en la raíz del proyecto y ejecu
 powershell -ExecutionPolicy Bypass -File .\local-windows\INICIAR-MONITOREO-LOCAL.ps1
 ```
 
-El script descarga los binarios oficiales de Prometheus 3.16.0 y Grafana OSS 13.3.1, comprueba SHA-256, crea las rutas de datos, configura el datasource Prometheus y provisiona automáticamente los siete dashboards de la carpeta `SkillFinder`. Los binarios descargados se guardan en `.tools`; los datos y logs se guardan en `.local-data`.
+El script descarga los binarios oficiales de Prometheus 3.16.0 y Grafana OSS 13.3.1, comprueba SHA-256, crea las rutas de datos, configura el datasource Prometheus y provisiona automáticamente los ocho dashboards de la carpeta `SkillFinder`. Los binarios descargados se guardan en `.tools`; los datos y logs se guardan en `.local-data`.
 
 Abre:
 
@@ -117,7 +117,7 @@ Abre:
 - API: http://localhost:3000/api/health
 - Métricas: http://localhost:9100/metrics
 
-En Grafana, entra a **Dashboards → SkillFinder**. Deben aparecer los dashboards **Resumen**, **Usuarios**, **Reservas**, **Calidad**, **Categorias**, **Rankings** y **Tecnico**.
+En Grafana, entra a **Dashboards → SkillFinder**. Deben aparecer los dashboards **Resumen**, **Usuarios**, **Reservas**, **Mantenimientos**, **Calidad**, **Categorias**, **Rankings** y **Tecnico**.
 
 Si cambias estilos o consultas en `infra/grafana/build-dashboards.mjs`, aplica los cambios con:
 

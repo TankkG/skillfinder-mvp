@@ -268,6 +268,34 @@ add('POST', '/api/reports', 'Reportes', 'Crear reporte', { security: bearer });
 
 // Administracion
 add('GET', '/api/admin/dashboard', 'Administracion', 'Dashboard', { security: bearer });
+add('GET', '/api/admin/analytics/demand-forecast', 'Administracion', 'Proyeccion de demanda por regresion lineal', {
+  security: bearer,
+});
+add('GET', '/api/admin/analytics/demand-forecast/export', 'Administracion', 'Exportar pronostico de demanda en CSV', {
+  security: bearer,
+});
+add('GET', '/api/admin/analytics/demand-observations', 'Administracion', 'Listar observaciones historicas de demanda', {
+  security: bearer,
+});
+add('POST', '/api/admin/analytics/demand-observations', 'Administracion', 'Crear o actualizar una observacion de demanda', {
+  security: bearer,
+  responses: { 201: created('Observacion guardada.'), ...errors },
+});
+add('PUT', '/api/admin/analytics/demand-observations/{id}', 'Administracion', 'Editar una observacion de demanda', {
+  security: bearer,
+  parameters: [idParam],
+});
+add('DELETE', '/api/admin/analytics/demand-observations/{id}', 'Administracion', 'Eliminar una observacion de demanda', {
+  security: bearer,
+  parameters: [idParam],
+});
+add('POST', '/api/admin/analytics/demand-observations/demo', 'Administracion', 'Cargar serie historica de ejemplo', {
+  security: bearer,
+  responses: { 201: created('Serie de demanda cargada.'), ...errors },
+});
+add('DELETE', '/api/admin/analytics/demand-observations', 'Administracion', 'Limpiar serie historica de demanda', {
+  security: bearer,
+});
 add('GET', '/api/admin/professionals/pending', 'Administracion', 'Profesionales pendientes', {
   security: bearer,
 });

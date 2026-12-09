@@ -40,8 +40,8 @@
       "keepTime": true,
       "tags": [],
       "targetBlank": false,
-      "title": "Usuarios",
-      "tooltip": "Ir a Usuarios",
+      "title": "Personas",
+      "tooltip": "Ir a Personas",
       "type": "link",
       "url": "/d/skillfinder-usuarios"
     },
@@ -56,6 +56,18 @@
       "tooltip": "Ir a Reservas",
       "type": "link",
       "url": "/d/skillfinder-reservas"
+    },
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Mantenimientos",
+      "tooltip": "Ir a Mantenimientos",
+      "type": "link",
+      "url": "/d/skillfinder-mantenimientos"
     },
     {
       "asDropdown": false,
@@ -528,6 +540,200 @@
       "type": "stat"
     },
     {
+      "id": 20,
+      "type": "row",
+      "title": "Servicios por fecha y profesional",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 14
+      },
+      "panels": []
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "fg44r1a0qaqrkd"
+      },
+      "description": "Evolucion mensual de los servicios completados en los ultimos 12 meses.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "noValue": "0",
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#73BF69",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 15
+      },
+      "id": 21,
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "displayMode": "gradient",
+        "orientation": "horizontal",
+        "showUnfilled": true,
+        "valueMode": "color",
+        "namePlacement": "auto",
+        "sizing": "auto",
+        "minVizHeight": 16,
+        "minVizWidth": 8,
+        "legend": {
+          "showLegend": false,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "fg44r1a0qaqrkd"
+          },
+          "editorMode": "code",
+          "expr": "skillfinder_services_by_month{category=~\"$categoria\"}",
+          "instant": true,
+          "range": false,
+          "format": "time_series",
+          "refId": "A",
+          "legendFormat": "{{month}} · {{category}}"
+        }
+      ],
+      "title": "Servicios completados por mes y categoria",
+      "type": "bargauge"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "fg44r1a0qaqrkd"
+      },
+      "description": "Cada profesional con la cantidad de servicios completados y su categoria.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto",
+              "wrapText": false
+            },
+            "inspect": false,
+            "filterable": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Servicios"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 15
+      },
+      "id": 22,
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "enablePagination": true,
+        "minColumnWidth": 100,
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "countRows": false,
+          "fields": ""
+        },
+        "sortBy": [
+          {
+            "displayName": "Servicios",
+            "desc": true
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "fg44r1a0qaqrkd"
+          },
+          "editorMode": "code",
+          "expr": "skillfinder_services_by_professional{category=~\"$categoria\"}",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "refId": "A"
+        }
+      ],
+      "title": "Servicios completados por profesional",
+      "type": "table",
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "instance": true,
+              "job": true,
+              "__name__": true
+            },
+            "renameByName": {
+              "professional": "Profesional",
+              "category": "Categoria",
+              "Value": "Servicios"
+            },
+            "indexByName": {
+              "professional": 0,
+              "category": 1,
+              "Value": 2
+            }
+          }
+        }
+      ]
+    },
+    {
       "id": 8,
       "type": "row",
       "title": "Detalle de servicios",
@@ -536,7 +742,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 14
+        "y": 23
       },
       "panels": []
     },
@@ -579,7 +785,7 @@
         "h": 8,
         "w": 24,
         "x": 0,
-        "y": 15
+        "y": 24
       },
       "id": 9,
       "options": {
@@ -660,7 +866,7 @@
         "h": 4,
         "w": 24,
         "x": 0,
-        "y": 24
+        "y": 33
       },
       "id": 10,
       "options": {
@@ -670,7 +876,7 @@
           "showLineNumbers": false,
           "showMiniMap": false
         },
-        "content": "Usa la variable **Categoria** de la parte superior para filtrar **MEC**, **CHA**, **GOM** o **ELA**. La opcion **Todos** mantiene la vista completa.\n\nLos conteos corresponden a reservas con estado **COMPLETED** y se actualizan cada 30 segundos."
+        "content": "Usa la variable **Categoria** de la parte superior para filtrar **MEC**, **CHA**, **GOM** o **ELA**. La opcion **Todos** mantiene la vista completa.\n\nLos conteos corresponden a reservas con estado **COMPLETED** y se actualizan cada 30 segundos. La tabla por profesional responde al mismo filtro."
       },
       "targets": [],
       "title": "Como usar el selector",
@@ -718,7 +924,7 @@
     ]
   },
   "time": {
-    "from": "now-30d",
+    "from": "now-90d",
     "to": "now"
   },
   "timepicker": {},

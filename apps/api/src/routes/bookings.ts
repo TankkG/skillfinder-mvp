@@ -5,12 +5,14 @@ import {
   cancelBookingHandler,
   completeBookingHandler,
   createBookingHandler,
+  createBookingQuote,
   createMaintenanceProposalHandler,
   getBooking,
   listBookingMessages,
   listMyBookings,
   noShowHandler,
   rejectBookingHandler,
+  respondBookingQuote,
   sendBookingMessage,
   startBookingHandler,
 } from '../controllers/bookingsController';
@@ -20,11 +22,14 @@ import { validate } from '../middlewares/validate';
 import { bookingLimiter, writeLimiter } from '../middlewares/rateLimit';
 import {
   bookingIdParamsSchema,
+  bookingQuoteParamsSchema,
   cancelBookingSchema,
+  createBookingQuoteSchema,
   createBookingSchema,
   createReviewSchema,
   listBookingsQuerySchema,
   rejectBookingSchema,
+  respondBookingQuoteSchema,
   sendBookingMessageSchema,
 } from '../validators/bookings';
 import { maintenanceBodySchema } from '../validators/vehicles';
@@ -122,6 +127,28 @@ router.post(
     body: maintenanceBodySchema,
   }),
   createMaintenanceProposalHandler,
+);
+router.post(
+  '/:id/quotes',
+  requireAuth,
+  requireRole('PROFESSIONAL'),
+  writeLimiter,
+  validate({
+    params: bookingIdParamsSchema,
+    body: createBookingQuoteSchema,
+  }),
+  createBookingQuote,
+);
+router.post(
+  '/:id/quotes/:messageId/respond',
+  requireAuth,
+  requireRole('CLIENT'),
+  writeLimiter,
+  validate({
+    params: bookingQuoteParamsSchema,
+    body: respondBookingQuoteSchema,
+  }),
+  respondBookingQuote,
 );
 router.post(
   '/:id/reviews',

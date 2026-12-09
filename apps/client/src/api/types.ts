@@ -292,3 +292,233 @@ export interface VerificationListResponse {
 export interface MaintenanceProposalResponse {
   proposal: import('@skillfinder/shared').MaintenanceRecord;
 }
+
+/* ------------------------------------------------------------------------- */
+/* Analitica de demanda (regresion lineal)                                   */
+/* ------------------------------------------------------------------------- */
+
+export type DemandCategoryCode = 'MEC' | 'CHA' | 'GOM' | 'ELA';
+export type DemandModelCode = DemandCategoryCode | 'TOTAL';
+export type DemandTrend = 'creciente' | 'decreciente' | 'estable';
+export type DemandSource = 'auto' | 'bookings' | 'manual';
+export type DemandBasis = 'service' | 'request';
+
+export interface DemandForecastValue {
+  month: string;
+  label: string;
+  requests: number;
+  lower: number;
+  upper: number;
+  meanLower: number;
+  meanUpper: number;
+}
+
+export interface DemandHistoryPoint {
+  month: string;
+  label: string;
+  actual: number;
+  fitted: number;
+}
+
+export interface DemandConfidenceInterval {
+  lower: number;
+  upper: number;
+}
+
+export interface DemandResidualPoint {
+  month: string;
+  label: string;
+  actual: number;
+  fitted: number;
+  residual: number;
+  residualPct: number | null;
+  standardized: number | null;
+  outlier: boolean;
+}
+
+export interface DemandBacktestPoint {
+  month: string;
+  label: string;
+  actual: number;
+  predicted: number;
+  error: number;
+  errorPct: number | null;
+}
+
+export interface DemandBacktest {
+  trainPoints: number;
+  testPoints: number;
+  mae: number;
+  rmse: number;
+  mape: number | null;
+  predictions: DemandBacktestPoint[];
+}
+
+export interface DemandStatistics {
+  adjustedR2: number | null;
+  residualStdError: number | null;
+  slopeStdError: number | null;
+  interceptStdError: number | null;
+  slopeT: number | null;
+  slopePValue: number | null;
+  slopeConfidence: DemandConfidenceInterval | null;
+  interceptConfidence: DemandConfidenceInterval | null;
+  fStatistic: number | null;
+  fPValue: number | null;
+  mae: number | null;
+  mse: number | null;
+  rmse: number | null;
+  mape: number | null;
+  durbinWatson: number | null;
+  significant: boolean;
+  significance: 'alta' | 'media' | 'baja' | 'no significativa';
+  totalResidual: number;
+  maxResidual: number;
+  outliers: number;
+}
+
+export interface DemandModel {
+  code: DemandModelCode;
+  label: string;
+  totalRequests: number;
+  averagePerMonth: number;
+  slope: number;
+  intercept: number;
+  r2: number | null;
+  adjustedR2: number | null;
+  trend: DemandTrend;
+  growthPct: number | null;
+  annualizedGrowth: number | null;
+  dataPoints: number;
+  confidence: 'alta' | 'media' | 'baja';
+  statistics: DemandStatistics;
+  history: DemandHistoryPoint[];
+  residuals: DemandResidualPoint[];
+  backtest: DemandBacktest | null;
+  nextMonth: DemandForecastValue & { changePct: number | null };
+  forecast: DemandForecastValue[];
+  forecastTotal: number;
+  peakForecast: DemandForecastValue | null;
+  lowestForecast: DemandForecastValue | null;
+  scenarios: {
+    pessimistic: number;
+    base: number;
+    optimistic: number;
+  };
+}
+
+export interface DemandSeriesPoint {
+  month: string;
+  label: string;
+  total: number;
+  values: Record<DemandCategoryCode, number>;
+}
+
+export interface DemandForecastResponse {
+  requestedSource: DemandSource;
+  source: 'bookings' | 'manual';
+  basis: DemandBasis;
+  generatedAt: string;
+  timezone: string;
+  window: {
+    requestedMonths: number;
+    windowStart: string;
+    windowEnd: string;
+    from: string;
+    to: string;
+    months: number;
+    horizon: number;
+  };
+  series: DemandSeriesPoint[];
+  totalsByCategory: Record<DemandCategoryCode, number>;
+  categories: DemandModel[];
+  total: DemandModel | null;
+  summary: {
+    totalRequests: number;
+    averageMonthly: number;
+    activeMonths: number;
+    mostDemanded: {
+      code: DemandCategoryCode;
+      label: string;
+      total: number;
+      sharePct: number;
+    } | null;
+    nextMonthTotal: number;
+    nextMonthTop: {
+      code: DemandCategoryCode;
+      label: string;
+      requests: number;
+    } | null;
+    trendOverall: DemandTrend;
+    forecastTotal: number;
+    scenarioRange: { pessimistic: number; base: number; optimistic: number };
+  };
+  dataQuality: {
+    level: 'good' | 'limited' | 'insufficient';
+    message: string;
+    monthsWithData: number;
+    minimumRecommended: number;
+  };
+  globalDiagnostics: {
+    categoriesSignificant: number;
+    categoriesEvaluated: number;
+    averageR2: number | null;
+    averageMape: number | null;
+    worstFit: { code: DemandCategoryCode; label: string; r2: number | null } | null;
+    bestFit: { code: DemandCategoryCode; label: string; r2: number | null } | null;
+    totalOutliers: number;
+    backtestMape: number | null;
+  };
+  recommendations: string[];
+  manualSeries: {
+    total: number;
+    months: number;
+    requests: number;
+    sources: ('MANUAL' | 'IMPORTED' | 'DEMO')[];
+    latestMonth: string | null;
+  };
+  demo: {
+    available: boolean;
+    loaded: boolean;
+  };
+}
+
+export interface DemandObservation {
+  id: string;
+  month: string;
+  label: string;
+  categoryCode: DemandCategoryCode;
+  requests: number;
+  source: 'MANUAL' | 'IMPORTED' | 'DEMO';
+  note: string;
+  updatedAt: string | null;
+}
+
+export interface DemandObservationListResponse {
+  items: DemandObservation[];
+}
+
+export interface DemandObservationPayload {
+  month: string;
+  categoryCode: DemandCategoryCode;
+  requests: number;
+  source?: 'MANUAL' | 'IMPORTED' | 'DEMO';
+  note?: string;
+}
+
+export interface DemandObservationResponse {
+  message: string;
+  observation: DemandObservation;
+}
+
+export interface DemandDemoResponse {
+  message: string;
+  months: number;
+  from: string;
+  to: string;
+}
+
+export interface DemandClearResponse {
+  message: string;
+  deleted: number;
+}

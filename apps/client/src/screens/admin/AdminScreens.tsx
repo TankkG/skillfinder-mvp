@@ -57,6 +57,10 @@ const docTone = (status: string): 'success' | 'warning' | 'danger' | 'neutral' =
 export const AdminDashboardScreen: React.FC = () => {
   const navigation = useNavigation<RootNavigation>();
   const dashboard = useAsync(() => adminApi.dashboard(), []);
+  const demand = useAsync(
+    () => adminApi.demandForecast({ source: 'auto', months: 12, horizon: 1 }),
+    [],
+  );
   const data = dashboard.data;
 
   const rows = [
@@ -86,6 +90,65 @@ export const AdminDashboardScreen: React.FC = () => {
             </Card>
           ))}
         </View>
+
+        <Card style={{ gap: spacing.sm }}>
+          <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>
+            <View style={{ flex: 1 }}>
+              <Text style={styles.bold}>Prediccion de demanda</Text>
+              <Muted>
+                Regresion lineal por tipo de servicio para anticipar las
+                solicitudes del proximo mes.
+              </Muted>
+            </View>
+            <Ionicons name="trending-up-outline" size={26} color={colors.primary} />
+          </Row>
+          {demand.data?.total ? (
+            <>
+              <Row style={{ gap: spacing.lg, alignItems: 'flex-end' }}>
+                <View>
+                  <Text style={styles.statValue}>
+                    {demand.data.summary.nextMonthTotal.toLocaleString('es-BO')}
+                  </Text>
+                  <Text style={styles.statLabel}>
+                    solicitudes estimadas para {demand.data.total.nextMonth.label}
+                  </Text>
+                </View>
+                <View style={{ flex: 1 }}>
+                  <Badge
+                    tone={
+                      demand.data.total.trend === 'creciente'
+                        ? 'success'
+                        : demand.data.total.trend === 'decreciente'
+                          ? 'danger'
+                          : 'neutral'
+                    }
+                    label={`Tendencia ${demand.data.total.trend}`}
+                  />
+                </View>
+              </Row>
+              {demand.data.summary.nextMonthTop ? (
+                <Text style={styles.small}>
+                  Mayor demanda estimada:{' '}
+                  {demand.data.summary.nextMonthTop.label} (
+                  {demand.data.summary.nextMonthTop.requests} solicitudes).
+                </Text>
+              ) : null}
+            </>
+          ) : (
+            <Muted>
+              Aun no hay datos suficientes. Abre la prediccion para cargar una
+              serie historica o revisar las reservas reales.
+            </Muted>
+          )}
+          {demand.error ? (
+            <Text style={styles.warning}>{demand.error}</Text>
+          ) : null}
+          <Button
+            title="Abrir regresion lineal"
+            icon="analytics-outline"
+            onPress={() => navigation.navigate('AdminForecast')}
+          />
+        </Card>
 
         <Card style={{ gap: spacing.sm }}>
           <Row style={{ justifyContent: 'space-between', alignItems: 'center' }}>

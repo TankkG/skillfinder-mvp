@@ -40,8 +40,8 @@
       "keepTime": true,
       "tags": [],
       "targetBlank": false,
-      "title": "Usuarios",
-      "tooltip": "Ir a Usuarios",
+      "title": "Personas",
+      "tooltip": "Ir a Personas",
       "type": "link",
       "url": "/d/skillfinder-usuarios"
     },
@@ -56,6 +56,18 @@
       "tooltip": "Ir a Reservas",
       "type": "link",
       "url": "/d/skillfinder-reservas"
+    },
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Mantenimientos",
+      "tooltip": "Ir a Mantenimientos",
+      "type": "link",
+      "url": "/d/skillfinder-mantenimientos"
     },
     {
       "asDropdown": false,

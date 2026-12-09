@@ -254,6 +254,81 @@ export const reviewRatingDistributionByCategory = new GaugeMetric(
   'skillfinder_review_rating_distribution_by_category',
   'Distribucion de calificaciones de profesionales por categoria automotriz.',
 );
+
+/**
+ * Metricas historicas por persona. Cada serie conserva etiquetas con el
+ * nombre de la persona, la fecha del evento y el detalle de lo ocurrido para
+ * que Grafana pueda mostrar tablas legibles en lugar de solo conteos.
+ */
+export const userDirectory = new GaugeMetric(
+  'skillfinder_user_directory',
+  'Directorio de personas registradas con rol, estado y fecha de alta.',
+);
+export const userRegistrationsByMonth = new GaugeMetric(
+  'skillfinder_user_registrations_by_month',
+  'Altas de personas por mes calendario y rol.',
+);
+export const userRegistrationsByDay = new GaugeMetric(
+  'skillfinder_user_registrations_by_day',
+  'Altas de personas por dia calendario y rol en los ultimos 30 dias.',
+);
+export const vehicleDirectory = new GaugeMetric(
+  'skillfinder_vehicle_directory',
+  'Vehiculos registrados con propietario, placa y kilometraje actual.',
+);
+export const bookingHistory = new GaugeMetric(
+  'skillfinder_booking_history',
+  'Historial de reservas con fecha, servicio, cliente, profesional, vehiculo y estado.',
+);
+export const bookingsByProfessional = new GaugeMetric(
+  'skillfinder_bookings_by_professional',
+  'Reservas agrupadas por profesional y estado.',
+);
+export const bookingsByCustomer = new GaugeMetric(
+  'skillfinder_bookings_by_customer',
+  'Reservas agrupadas por cliente y estado.',
+);
+export const bookingsByDay = new GaugeMetric(
+  'skillfinder_bookings_by_day',
+  'Reservas por dia calendario y estado en los ultimos 30 dias.',
+);
+export const servicesByProfessional = new GaugeMetric(
+  'skillfinder_services_by_professional',
+  'Servicios completados por profesional y categoria.',
+);
+export const servicesByMonth = new GaugeMetric(
+  'skillfinder_services_by_month',
+  'Servicios completados por mes calendario y categoria.',
+);
+export const maintenanceHistory = new GaugeMetric(
+  'skillfinder_maintenance_history',
+  'Historial de mantenimientos con profesional, cliente, vehiculo, productos y repuestos.',
+);
+export const maintenanceByProfessional = new GaugeMetric(
+  'skillfinder_maintenance_by_professional',
+  'Mantenimientos registrados por profesional y mes calendario.',
+);
+export const quoteHistory = new GaugeMetric(
+  'skillfinder_quote_history',
+  'Historial de cotizaciones con profesional, cliente, estado, moneda y monto.',
+);
+export const quoteAmountByDay = new GaugeMetric(
+  'skillfinder_quote_amount_by_day',
+  'Monto cotizado por dia calendario y estado.',
+);
+export const quoteAmountByStatus = new GaugeMetric(
+  'skillfinder_quote_amount_by_status',
+  'Monto cotizado agrupado por estado y moneda.',
+);
+export const quoteCountByStatus = new GaugeMetric(
+  'skillfinder_quote_count_by_status',
+  'Cantidad de cotizaciones agrupadas por estado.',
+);
+export const reviewHistory = new GaugeMetric(
+  'skillfinder_review_history',
+  'Historial de resenas con fecha, autor, destinatario, direccion y puntuacion.',
+);
+
 export const databaseConnected = new GaugeMetric(
   'skillfinder_mongodb_connected',
   'Indica si la conexion a MongoDB esta activa (1) o no (0).',

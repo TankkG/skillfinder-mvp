@@ -10,7 +10,13 @@ for (const file of files) {
   for (const panel of dashboard.panels ?? []) {
     for (const target of panel.targets ?? []) {
       if (!target.expr) continue;
-      const expr = target.expr.replaceAll('$categoria', '.*').replaceAll('$__range', '30d');
+      const expr = target.expr
+        .replaceAll('$categoria', '.*')
+        .replaceAll('$rol', '.*')
+        .replaceAll('$profesional', '.*')
+        .replaceAll('$cliente', '.*')
+        .replaceAll('$responsable', '.*')
+        .replaceAll('$__range', '90d');
       const url = `http://127.0.0.1:9090/api/v1/query?query=${encodeURIComponent(expr)}`;
       try {
         const response = await fetch(url);

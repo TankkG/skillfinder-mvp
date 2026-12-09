@@ -7,6 +7,7 @@ import type {
   ProfessionalService,
 } from '@skillfinder/shared';
 import {
+  BOOKING_QUOTE_STATUS_LABELS,
   MAINTENANCE_TYPES,
   MAINTENANCE_TYPE_LABELS,
   VEHICLE_3D_STATUS_LABELS,
@@ -598,6 +599,49 @@ export const BookingDetailScreen: React.FC<
   const [proposalDate, setProposalDate] = useState(todayIso());
   const [proposalMileage, setProposalMileage] = useState('');
   const [proposalInterval, setProposalInterval] = useState('');
+  const [proposalIntervalMonths, setProposalIntervalMonths] = useState('');
+  const [proposalProducts, setProposalProducts] = useState<
+    Array<{ name: string; brand?: string | null }>
+  >([]);
+  const [proposalParts, setProposalParts] = useState<
+    Array<{ name: string; brand?: string | null }>
+  >([]);
+  const [productDraft, setProductDraft] = useState('');
+  const [productBrandDraft, setProductBrandDraft] = useState('');
+  const [partDraft, setPartDraft] = useState('');
+  const [partBrandDraft, setPartBrandDraft] = useState('');
+  const [showQuote, setShowQuote] = useState(false);
+  const [quoteDescription, setQuoteDescription] = useState('');
+  const [quoteAmount, setQuoteAmount] = useState('');
+  const [quoteMessage, setQuoteMessage] = useState('');
+  const [respondingQuoteId, setRespondingQuoteId] = useState<string | null>(
+    null,
+  );
+
+  // Actualizacion en tiempo real del chat y de la reserva sin recargar la
+  // pantalla completa (evita parpadeos mientras el profesional cotiza).
+  useEffect(() => {
+    let active = true;
+    const refresh = async () => {
+      try {
+        const [nextBooking, nextConversation] = await Promise.all([
+          bookingsApi.get(route.params.id),
+          bookingsApi.messages(route.params.id),
+        ]);
+        if (!active) return;
+        booking.setData(nextBooking);
+        conversation.setData(nextConversation);
+      } catch {
+        // Un fallo puntual de red no debe romper el chat; se reintenta solo.
+      }
+    };
+    const timer = setInterval(() => void refresh(), 5000);
+    return () => {
+      active = false;
+      clearInterval(timer);
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [route.params.id]);
 
   const run = async (action: () => Promise<unknown>) => {
     setBusy(true);
@@ -643,20 +687,80 @@ export const BookingDetailScreen: React.FC<
         performedAt: proposalDate,
         mileageAtService: proposalMileage ? Number(proposalMileage) : null,
         nextIntervalKm: proposalInterval ? Number(proposalInterval) : null,
+        nextIntervalMonths: proposalIntervalMonths
+          ? Number(proposalIntervalMonths)
+          : null,
+        products: proposalProducts,
+        parts: proposalParts,
       });
       setShowProposal(false);
       setProposalDescription('');
       setProposalMileage('');
       setProposalInterval('');
+      setProposalIntervalMonths('');
+      setProposalProducts([]);
+      setProposalParts([]);
       Alert.alert(
-        'Propuesta enviada',
-        'El cliente debe confirmarla. No se guardara en su historial hasta que la acepte.',
+        'Mantenimiento registrado',
+        'El trabajo ya aparece en el historial del cliente con los productos, repuestos y el proximo servicio programado.',
       );
       await booking.reload();
     } catch (caught) {
       setError(errorMessage(caught));
     } finally {
       setBusy(false);
+    }
+  };
+
+  const submitQuote = async () => {
+    const amount = Number(quoteAmount);
+    if (quoteDescription.trim().length < 3) {
+      setError('Describe el servicio adicional que quieres cotizar.');
+      return;
+    }
+    if (!Number.isFinite(amount) || amount <= 0) {
+      setError('Ingresa un precio valido para la cotizacion.');
+      return;
+    }
+    setBusy(true);
+    setError(null);
+    try {
+      await bookingsApi.sendQuote(route.params.id, {
+        description: quoteDescription.trim(),
+        amount,
+        currency: 'BOB',
+        message: quoteMessage.trim(),
+      });
+      setShowQuote(false);
+      setQuoteDescription('');
+      setQuoteAmount('');
+      setQuoteMessage('');
+      await conversation.reload();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const respondQuote = async (
+    messageId: string,
+    decision: 'accepted' | 'rejected',
+  ) => {
+    setRespondingQuoteId(messageId);
+    setError(null);
+    try {
+      await bookingsApi.respondQuote(
+        route.params.id,
+        messageId,
+        decision,
+        decision === 'rejected' ? 'Rechazada desde el chat' : undefined,
+      );
+      await conversation.reload();
+    } catch (caught) {
+      setError(errorMessage(caught));
+    } finally {
+      setRespondingQuoteId(null);
     }
   };
 
@@ -803,6 +907,74 @@ export const BookingDetailScreen: React.FC<
         </>
       ) : null}
 
+      {data.bookingMaintenance && data.bookingMaintenance.length > 0 ? (
+        <>
+          <SectionTitle>Mantenimientos registrados en esta reserva</SectionTitle>
+          <Card style={{ gap: spacing.sm }}>
+            {data.bookingMaintenance.map((record) => (
+              <View key={record.id} style={styles.bookingMaintenanceItem}>
+                <Row
+                  style={{ justifyContent: 'space-between', alignItems: 'center' }}
+                >
+                  <Text style={styles.bold}>
+                    {MAINTENANCE_TYPE_LABELS[record.type] ?? record.type}
+                  </Text>
+                  <Badge tone="success" label="En el historial" />
+                </Row>
+                <Text style={styles.smallMuted}>{record.description}</Text>
+                <Text style={styles.smallMuted}>
+                  {formatDate(record.performedAt)}
+                  {record.mileageAtService != null
+                    ? ` · ${record.mileageAtService.toLocaleString()} km`
+                    : ''}
+                  {record.createdByName
+                    ? ` · ${record.createdByName}`
+                    : ''}
+                </Text>
+                {record.products.length > 0 ? (
+                  <Text style={styles.smallMuted}>
+                    Productos:{' '}
+                    {record.products
+                      .map((product) =>
+                        [product.brand, product.name]
+                          .filter(Boolean)
+                          .join(' '),
+                      )
+                      .join(' · ')}
+                  </Text>
+                ) : null}
+                {record.parts.length > 0 ? (
+                  <Text style={styles.smallMuted}>
+                    Repuestos:{' '}
+                    {record.parts
+                      .map((part) =>
+                        [part.brand, part.name].filter(Boolean).join(' '),
+                      )
+                      .join(' · ')}
+                  </Text>
+                ) : null}
+                {record.nextIntervalKm != null ||
+                record.nextIntervalMonths != null ? (
+                  <Text style={styles.smallMuted}>
+                    Proximo servicio:{' '}
+                    {[
+                      record.nextIntervalKm != null
+                        ? `${record.nextIntervalKm.toLocaleString()} km`
+                        : null,
+                      record.nextIntervalMonths != null
+                        ? `${record.nextIntervalMonths} meses`
+                        : null,
+                    ]
+                      .filter(Boolean)
+                      .join(' / ')}
+                  </Text>
+                ) : null}
+              </View>
+            ))}
+          </Card>
+        </>
+      ) : null}
+
       {data.pendingMaintenanceProposal ? (
         <>
           <SectionTitle>Propuesta de mantenimiento</SectionTitle>
@@ -903,6 +1075,10 @@ export const BookingDetailScreen: React.FC<
       {isClient || isProfessional ? (
         <>
           <SectionTitle>Mensajes de la reserva</SectionTitle>
+          <Muted>
+            El chat y las cotizaciones se actualizan automaticamente. El cliente
+            puede aceptar o rechazar cada cotizacion aqui mismo.
+          </Muted>
           <Card style={{ gap: spacing.sm }}>
             {conversation.loading && !conversation.data ? (
               <Muted>Cargando mensajes...</Muted>
@@ -915,19 +1091,94 @@ export const BookingDetailScreen: React.FC<
             ) : null}
             {(conversation.data?.items ?? []).slice(-30).map((item) => {
               const mine = item.senderId === user?.id;
+              const quote = item.kind === 'quote' ? item.quote : null;
               return (
                 <View
                   key={item.id}
                   style={[
                     styles.chatBubble,
                     mine ? styles.chatBubbleMine : null,
+                    quote ? styles.quoteBubble : null,
                   ]}
                 >
                   <Text style={styles.chatAuthor}>
                     {mine ? 'Tu' : item.senderName || 'Participante'} ·{' '}
                     {formatDateTime(item.createdAt)}
                   </Text>
-                  <Text style={styles.chatText}>{item.message}</Text>
+                  {quote ? (
+                    <View style={styles.quoteCard}>
+                      <Row
+                        style={{
+                          justifyContent: 'space-between',
+                          alignItems: 'center',
+                          gap: spacing.sm,
+                        }}
+                      >
+                        <Text style={styles.quoteEyebrow}>
+                          COTIZACION DE SERVICIO ADICIONAL
+                        </Text>
+                        <Badge
+                          tone={
+                            quote.status === 'accepted'
+                              ? 'success'
+                              : quote.status === 'rejected'
+                                ? 'danger'
+                                : 'warning'
+                          }
+                          label={
+                            BOOKING_QUOTE_STATUS_LABELS[quote.status] ??
+                            quote.status
+                          }
+                        />
+                      </Row>
+                      <Text style={styles.quoteTitle}>{quote.description}</Text>
+                      <Text style={styles.quoteAmount}>
+                        {quote.amount.toLocaleString()} {quote.currency}
+                      </Text>
+                      {item.message ? (
+                        <Text style={styles.chatText}>{item.message}</Text>
+                      ) : null}
+                      {quote.respondedAt ? (
+                        <Text style={styles.smallMuted}>
+                          {quote.status === 'accepted'
+                            ? 'Aceptada'
+                            : 'Rechazada'}{' '}
+                          por {quote.respondedByName ?? 'el cliente'} ·{' '}
+                          {formatDateTime(quote.respondedAt)}
+                        </Text>
+                      ) : null}
+                      {isClient && quote.status === 'pending' ? (
+                        <Row style={{ gap: spacing.sm, marginTop: spacing.xs }}>
+                          <Button
+                            title="Rechazar"
+                            variant="secondary"
+                            small
+                            loading={respondingQuoteId === item.id}
+                            onPress={() =>
+                              void respondQuote(item.id, 'rejected')
+                            }
+                            style={{ flex: 1 }}
+                          />
+                          <Button
+                            title="Aceptar"
+                            small
+                            loading={respondingQuoteId === item.id}
+                            onPress={() =>
+                              void respondQuote(item.id, 'accepted')
+                            }
+                            style={{ flex: 1 }}
+                          />
+                        </Row>
+                      ) : null}
+                      {isProfessional && quote.status === 'pending' ? (
+                        <Text style={styles.smallMuted}>
+                          Esperando la respuesta del cliente en tiempo real.
+                        </Text>
+                      ) : null}
+                    </View>
+                  ) : (
+                    <Text style={styles.chatText}>{item.message}</Text>
+                  )}
                 </View>
               );
             })}
@@ -949,6 +1200,65 @@ export const BookingDetailScreen: React.FC<
                 onPress={sendMessage}
               />
             </Row>
+
+            {isProfessional &&
+            ['CONFIRMED', 'IN_PROGRESS', 'COMPLETED'].includes(
+              data.status,
+            ) ? (
+              <>
+                <Divider />
+                {showQuote ? (
+                  <View style={{ gap: spacing.sm }}>
+                    <Text style={styles.bold}>
+                      Cotizar servicio adicional
+                    </Text>
+                    <Input
+                      label="Servicio"
+                      value={quoteDescription}
+                      onChangeText={setQuoteDescription}
+                      placeholder="Cambio de pastillas delanteras"
+                    />
+                    <Input
+                      label="Precio (BOB)"
+                      value={quoteAmount}
+                      onChangeText={setQuoteAmount}
+                      keyboardType="decimal-pad"
+                      placeholder="250"
+                    />
+                    <Input
+                      label="Detalle (opcional)"
+                      value={quoteMessage}
+                      onChangeText={setQuoteMessage}
+                      multiline
+                      placeholder="Incluye mano de obra y repuesto original"
+                    />
+                    <Row style={{ gap: spacing.sm }}>
+                      <Button
+                        title="Cancelar"
+                        variant="secondary"
+                        small
+                        onPress={() => setShowQuote(false)}
+                        style={{ flex: 1 }}
+                      />
+                      <Button
+                        title="Enviar cotizacion"
+                        small
+                        loading={busy}
+                        onPress={() => void submitQuote()}
+                        style={{ flex: 1 }}
+                      />
+                    </Row>
+                  </View>
+                ) : (
+                  <Button
+                    title="Cotizar servicio adicional"
+                    icon="pricetag-outline"
+                    variant="secondary"
+                    onPress={() => setShowQuote(true)}
+                  />
+                )}
+              </>
+            ) : null}
           </Card>
         </>
       ) : null}
@@ -996,10 +1306,11 @@ export const BookingDetailScreen: React.FC<
         ) : null}
         {isProfessional && data.vehicle ? (
           <Card style={{ gap: spacing.sm }}>
-            <Text style={styles.bold}>Registrar trabajo realizado</Text>
+            <Text style={styles.bold}>Registrar mantenimiento realizado</Text>
             <Muted>
-              El cliente debe confirmar la propuesta antes de que se guarde en
-              su historial.
+              Se guarda de inmediato en el historial del cliente y actualiza la
+              barra de salud de su vehiculo. Indica productos, repuestos y el
+              proximo intervalo para que el cliente vea cuando volver.
             </Muted>
             {showProposal ? (
               <>
@@ -1042,13 +1353,141 @@ export const BookingDetailScreen: React.FC<
                     />
                   </View>
                 </Row>
-                <Input
-                  label="Proximo intervalo (km, opcional)"
-                  value={proposalInterval}
-                  onChangeText={setProposalInterval}
-                  keyboardType="number-pad"
-                  hint="Solo si el fabricante o tu diagnostico lo indican."
-                />
+                <Row style={{ gap: spacing.sm }}>
+                  <View style={{ flex: 1 }}>
+                    <Input
+                      label="Rinde km"
+                      value={proposalInterval}
+                      onChangeText={setProposalInterval}
+                      keyboardType="number-pad"
+                      placeholder="5000"
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Input
+                      label="Rinde meses"
+                      value={proposalIntervalMonths}
+                      onChangeText={setProposalIntervalMonths}
+                      keyboardType="number-pad"
+                      placeholder="6"
+                    />
+                  </View>
+                </Row>
+                <Text style={styles.smallMuted}>
+                  El proximo servicio se calcula con estos valores y aparece en
+                  la barra de mantenimiento del cliente.
+                </Text>
+
+                <Text style={styles.bold}>Productos usados</Text>
+                {proposalProducts.map((product, index) => (
+                  <Row
+                    key={`${product.name}-${index}`}
+                    style={{ justifyContent: 'space-between', alignItems: 'center' }}
+                  >
+                    <Text style={styles.smallMuted}>
+                      {[product.brand, product.name].filter(Boolean).join(' ')}
+                    </Text>
+                    <Button
+                      title="Quitar"
+                      variant="ghost"
+                      small
+                      onPress={() =>
+                        setProposalProducts((items) =>
+                          items.filter((_, itemIndex) => itemIndex !== index),
+                        )
+                      }
+                    />
+                  </Row>
+                ))}
+                <Row style={{ gap: spacing.sm }}>
+                  <View style={{ flex: 1 }}>
+                    <Input
+                      value={productDraft}
+                      onChangeText={setProductDraft}
+                      placeholder="Aceite 5W-30"
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Input
+                      value={productBrandDraft}
+                      onChangeText={setProductBrandDraft}
+                      placeholder="Marca"
+                    />
+                  </View>
+                  <Button
+                    title="Agregar"
+                    small
+                    variant="secondary"
+                    disabled={productDraft.trim().length < 2}
+                    onPress={() => {
+                      setProposalProducts((items) => [
+                        ...items,
+                        {
+                          name: productDraft.trim(),
+                          brand: productBrandDraft.trim() || null,
+                        },
+                      ]);
+                      setProductDraft('');
+                      setProductBrandDraft('');
+                    }}
+                  />
+                </Row>
+
+                <Text style={styles.bold}>Repuestos usados</Text>
+                {proposalParts.map((part, index) => (
+                  <Row
+                    key={`${part.name}-${index}`}
+                    style={{ justifyContent: 'space-between', alignItems: 'center' }}
+                  >
+                    <Text style={styles.smallMuted}>
+                      {[part.brand, part.name].filter(Boolean).join(' ')}
+                    </Text>
+                    <Button
+                      title="Quitar"
+                      variant="ghost"
+                      small
+                      onPress={() =>
+                        setProposalParts((items) =>
+                          items.filter((_, itemIndex) => itemIndex !== index),
+                        )
+                      }
+                    />
+                  </Row>
+                ))}
+                <Row style={{ gap: spacing.sm }}>
+                  <View style={{ flex: 1 }}>
+                    <Input
+                      value={partDraft}
+                      onChangeText={setPartDraft}
+                      placeholder="Filtro de aceite"
+                    />
+                  </View>
+                  <View style={{ flex: 1 }}>
+                    <Input
+                      value={partBrandDraft}
+                      onChangeText={setPartBrandDraft}
+                      placeholder="Marca / referencia"
+                    />
+                  </View>
+                  <Button
+                    title="Agregar"
+                    small
+                    variant="secondary"
+                    disabled={partDraft.trim().length < 2}
+                    onPress={() => {
+                      setProposalParts((items) => [
+                        ...items,
+                        {
+                          name: partDraft.trim(),
+                          brand: partBrandDraft.trim() || null,
+                        },
+                      ]);
+                      setPartDraft('');
+                      setPartBrandDraft('');
+                    }}
+                  />
+                </Row>
+
                 <Row style={{ gap: spacing.sm }}>
                   <Button
                     title="Cancelar"
@@ -1058,7 +1497,7 @@ export const BookingDetailScreen: React.FC<
                     style={{ flex: 1 }}
                   />
                   <Button
-                    title="Enviar propuesta"
+                    title="Guardar en historial"
                     small
                     loading={busy}
                     onPress={() => void submitProposal()}
@@ -1068,7 +1507,7 @@ export const BookingDetailScreen: React.FC<
               </>
             ) : (
               <Button
-                title="Proponer mantenimiento"
+                title="Registrar mantenimiento"
                 icon="build-outline"
                 variant="secondary"
                 onPress={() => setShowProposal(true)}
@@ -1304,5 +1743,38 @@ const styles = StyleSheet.create({
   chatText: {
     color: colors.text,
     fontSize: 14,
+  },
+  quoteBubble: {
+    alignSelf: 'stretch',
+    maxWidth: '100%',
+    backgroundColor: colors.surfaceMuted,
+    borderWidth: 1,
+    borderColor: colors.accentSoft,
+  },
+  quoteCard: {
+    gap: spacing.xs,
+    marginTop: spacing.xs,
+  },
+  quoteEyebrow: {
+    color: colors.accentStrong,
+    fontSize: 9,
+    fontWeight: '800',
+    letterSpacing: 0.8,
+  },
+  quoteTitle: {
+    color: colors.text,
+    fontSize: 15,
+    fontWeight: '700',
+  },
+  quoteAmount: {
+    color: colors.primary,
+    fontSize: 20,
+    fontWeight: '800',
+  },
+  bookingMaintenanceItem: {
+    gap: 2,
+    paddingBottom: spacing.sm,
+    borderBottomWidth: 1,
+    borderBottomColor: colors.border,
   },
 });

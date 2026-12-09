@@ -3,13 +3,17 @@ import { DateTime } from 'luxon';
 import type { Request } from 'express';
 import {
   ACTIVE_BOOKING_STATUSES,
+  BOOKING_MESSAGE_KINDS,
+  BOOKING_QUOTE_STATUSES,
   BOOKING_STATUSES,
+  MAINTENANCE_STATUSES,
   VEHICLE_3D_STATUSES,
 } from '@skillfinder/shared';
 import { env } from '../config/env';
 import {
   Booking,
   BookingMessage,
+  MaintenanceRecord,
   ProfessionalProfile,
   Review,
   User,
@@ -93,7 +97,7 @@ const vehicleExtrasForViewer = async (
 ) => {
   const snapshot = booking.vehicleSnapshot;
   if (!booking.vehicleId || !snapshot) {
-    return { vehicle: null, pendingMaintenanceProposal: null };
+    return { vehicle: null, pendingMaintenanceProposal: null, bookingMaintenance: [] };
   }
   const isCustomer = String(booking.customerId) === userId;
   const isProfessional = String(booking.professionalId) === userId;
@@ -102,11 +106,20 @@ const vehicleExtrasForViewer = async (
   const canSeePhoto = isCustomer || isAdmin || Boolean(sharing.sharePhotos);
   const canSeeModel = isCustomer || isAdmin || Boolean(sharing.shareModel3d);
 
-  const [primary, model, pending] = await Promise.all([
+  const [primary, model, pending, bookingRecords] = await Promise.all([
     primaryVehicleMedia(String(booking.vehicleId)),
     vehicleModel3D(String(booking.vehicleId)),
     pendingProposalForBooking(String(booking._id)),
+    MaintenanceRecord.find({
+      bookingId: booking._id,
+      status: MAINTENANCE_STATUSES.CONFIRMED,
+    })
+      .sort({ performedAt: 1, createdAt: 1 })
+      .lean(),
   ]);
+  const bookingMaintenance = bookingRecords.map((record) =>
+    mapMaintenanceRecord(record),
+  );
 
   const photoUrl =
     primary && canSeePhoto
@@ -137,6 +150,7 @@ const vehicleExtrasForViewer = async (
         sharedMaintenance: [],
       },
       pendingMaintenanceProposal: pending ? mapMaintenanceRecord(pending) : null,
+      bookingMaintenance,
     };
   }
 
@@ -153,10 +167,11 @@ const vehicleExtrasForViewer = async (
         sharedMaintenance,
       }),
       pendingMaintenanceProposal: pending ? mapMaintenanceRecord(pending) : null,
+      bookingMaintenance,
     };
   }
 
-  return { vehicle: null, pendingMaintenanceProposal: null };
+  return { vehicle: null, pendingMaintenanceProposal: null, bookingMaintenance: [] };
 };
 
 const bookingForViewer = async (
@@ -332,6 +347,7 @@ export const sendBookingMessage = asyncHandler(async (req, res) => {
     senderId: req.user!.id,
     senderName: req.user!.name,
     senderRole: req.user!.role,
+    kind: BOOKING_MESSAGE_KINDS.TEXT,
     message: body.message.trim(),
   });
 
@@ -348,6 +364,99 @@ export const sendBookingMessage = asyncHandler(async (req, res) => {
   });
 
   res.status(201).json({ message: mapBookingMessage(message) });
+});
+
+const quoteBookableStatuses: string[] = [
+  BOOKING_STATUSES.CONFIRMED,
+  BOOKING_STATUSES.IN_PROGRESS,
+  BOOKING_STATUSES.COMPLETED,
+];
+
+export const createBookingQuote = asyncHandler(async (req, res) => {
+  const body = req.body as {
+    description: string;
+    amount: number;
+    currency?: string;
+    message?: string;
+  };
+  const booking = await Booking.findById(req.params.id);
+  if (!booking) throw ApiError.notFound('La reserva no existe.');
+  if (String(booking.professionalId) !== req.user!.id) {
+    throw ApiError.forbidden('Solo el profesional de la reserva puede cotizar.');
+  }
+  if (!quoteBookableStatuses.includes(booking.status)) {
+    throw ApiError.conflict(
+      'Solo puedes cotizar servicios adicionales en reservas confirmadas, en curso o finalizadas.',
+    );
+  }
+
+  const message = await BookingMessage.create({
+    bookingId: booking._id,
+    senderId: req.user!.id,
+    senderName: req.user!.name,
+    senderRole: req.user!.role,
+    kind: BOOKING_MESSAGE_KINDS.QUOTE,
+    message: body.message?.trim() ?? '',
+    quote: {
+      description: body.description.trim(),
+      amount: body.amount,
+      currency: body.currency?.trim() || 'BOB',
+      status: BOOKING_QUOTE_STATUSES.PENDING,
+    },
+  });
+
+  await notifyUser({
+    userId: String(booking.customerId),
+    type: 'BOOKING_QUOTE',
+    title: 'Nueva cotizacion en tu reserva',
+    message: `${req.user!.name} cotizo "${body.description.trim()}" por ${body.amount} ${body.currency?.trim() || 'BOB'}. Revisala y acepta o rechaza en el chat.`,
+    entityType: 'BOOKING',
+    entityId: String(booking._id),
+  });
+
+  res.status(201).json({ message: mapBookingMessage(message) });
+});
+
+export const respondBookingQuote = asyncHandler(async (req, res) => {
+  const body = req.body as { decision: 'accepted' | 'rejected'; note?: string };
+  const booking = await Booking.findById(req.params.id);
+  if (!booking) throw ApiError.notFound('La reserva no existe.');
+  if (String(booking.customerId) !== req.user!.id) {
+    throw ApiError.forbidden('Solo el cliente puede responder la cotizacion.');
+  }
+
+  const message = await BookingMessage.findOne({
+    _id: req.params.messageId,
+    bookingId: booking._id,
+  });
+  if (!message || message.kind !== BOOKING_MESSAGE_KINDS.QUOTE || !message.quote) {
+    throw ApiError.notFound('La cotizacion no existe.');
+  }
+  if (message.quote.status !== BOOKING_QUOTE_STATUSES.PENDING) {
+    throw ApiError.conflict('Esta cotizacion ya fue respondida.');
+  }
+
+  message.quote.status = body.decision;
+  message.quote.respondedAt = new Date();
+  message.quote.respondedByName = req.user!.name;
+  message.quote.responseNote = body.note?.trim() || null;
+  await message.save();
+
+  await notifyUser({
+    userId: String(booking.professionalId),
+    type: 'BOOKING_QUOTE_RESPONSE',
+    title:
+      body.decision === 'accepted'
+        ? 'Cotizacion aceptada'
+        : 'Cotizacion rechazada',
+    message: `${req.user!.name} ${
+      body.decision === 'accepted' ? 'acepto' : 'rechazo'
+    } la cotizacion "${message.quote.description}" por ${message.quote.amount} ${message.quote.currency}.`,
+    entityType: 'BOOKING',
+    entityId: String(booking._id),
+  });
+
+  res.json({ message: mapBookingMessage(message) });
 });
 
 const actionHandler =
@@ -476,16 +585,17 @@ export const createMaintenanceProposalHandler = asyncHandler(
     if (String(booking.professionalId) !== req.user!.id) {
       throw ApiError.forbidden('La reserva no pertenece a tu agenda.');
     }
-    const record = await createProfessionalProposal({
+    const result = await createProfessionalProposal({
       professionalId: req.user!.id,
       professionalName: req.user!.name,
       bookingId: req.params.id,
       payload: req.body,
     });
+    const record = result.record;
     await writeAuditLog(
       {
         actorId: req.user!.id,
-        action: 'MAINTENANCE_PROPOSAL_CREATED',
+        action: 'MAINTENANCE_RECORD_CREATED_BY_PROFESSIONAL',
         entityType: 'MAINTENANCE_RECORD',
         entityId: String(record._id),
         metadata: { bookingId: req.params.id },

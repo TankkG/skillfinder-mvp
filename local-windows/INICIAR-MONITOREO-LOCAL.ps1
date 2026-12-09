@@ -221,8 +221,8 @@ $GrafanaAuth = [Convert]::ToBase64String([Text.Encoding]::ASCII.GetBytes("$($env
 $GrafanaHeaders = @{ Authorization = "Basic $GrafanaAuth" }
 $DashboardUids = @(
   'skillfinder-resumen', 'skillfinder-usuarios', 'skillfinder-reservas',
-  'skillfinder-calidad', 'skillfinder-categorias', 'skillfinder-rankings',
-  'skillfinder-tecnico'
+  'skillfinder-mantenimientos', 'skillfinder-calidad', 'skillfinder-categorias',
+  'skillfinder-rankings', 'skillfinder-tecnico'
 )
 
 # Espera a que el provisioning cargue los dashboards antes de publicarlos.

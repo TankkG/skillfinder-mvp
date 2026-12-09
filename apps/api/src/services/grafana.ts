@@ -9,6 +9,7 @@ const DASHBOARD_ORDER = [
   'skillfinder-resumen',
   'skillfinder-usuarios',
   'skillfinder-reservas',
+  'skillfinder-mantenimientos',
   'skillfinder-calidad',
   'skillfinder-categorias',
   'skillfinder-rankings',
@@ -147,11 +148,11 @@ const ensurePublicDashboard = async (
 
 const publicEmbedUrl = (token: string, uid: string): string => {
   const base = trimUrl(env.GRAFANA_PUBLIC_URL);
-  return `${base}/public-dashboards/${token}?orgId=1&theme=dark&from=now-30d&to=now&refresh=30s&kiosk`;
+  return `${base}/public-dashboards/${token}?orgId=1&theme=dark&from=now-90d&to=now&refresh=30s&kiosk`;
 };
 
 const internalViewUrl = (uid: string): string =>
-  `${trimUrl(env.GRAFANA_PUBLIC_URL)}/d/${uid}?orgId=1&theme=dark&from=now-30d&to=now&refresh=30s&kiosk`;
+  `${trimUrl(env.GRAFANA_PUBLIC_URL)}/d/${uid}?orgId=1&theme=dark&from=now-90d&to=now&refresh=30s&kiosk`;
 
 /**
  * Devuelve los dashboards reales de Grafana con su URL publica embebible. Si

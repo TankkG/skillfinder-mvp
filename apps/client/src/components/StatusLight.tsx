@@ -111,7 +111,7 @@ export const statusLevelFromTone = (tone?: StatusLightTone): StatusLevel => {
   return 'unknown';
 };
 
-const levelColor = (level: StatusLevel): string => {
+export const statusLevelColor = (level: StatusLevel): string => {
   const found = STATUS_LEVELS.find((item) => item.key === level);
   return found ? found.color : colors.textSoft;
 };
@@ -150,7 +150,7 @@ export const StatusLight: React.FC<{
         })}
       </View>
       {shown ? (
-        <Text style={[styles.label, { color: levelColor(active) }]}>{shown}</Text>
+        <Text style={[styles.label, { color: statusLevelColor(active) }]}>{shown}</Text>
       ) : null}
     </View>
   );

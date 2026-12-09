@@ -15,7 +15,7 @@
       }
     ]
   },
-  "description": "Registro de clientes y profesionales, avance de metas, verificacion y moderacion.",
+  "description": "Altas de clientes por fecha, directorio de clientes, vehiculos, verificacion y moderacion.",
   "editable": true,
   "fiscalYearStartMonth": 0,
   "graphTooltip": 1,
@@ -44,6 +44,18 @@
       "tooltip": "Ir a Reservas",
       "type": "link",
       "url": "/d/skillfinder-reservas"
+    },
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Mantenimientos",
+      "tooltip": "Ir a Mantenimientos",
+      "type": "link",
+      "url": "/d/skillfinder-mantenimientos"
     },
     {
       "asDropdown": false,
@@ -99,7 +111,7 @@
     {
       "id": 1,
       "type": "row",
-      "title": "Comunidad registrada",
+      "title": "Personas registradas",
       "collapsed": false,
       "gridPos": {
         "h": 1,
@@ -138,7 +150,7 @@
       },
       "gridPos": {
         "h": 5,
-        "w": 6,
+        "w": 4,
         "x": 0,
         "y": 1
       },
@@ -205,8 +217,8 @@
       },
       "gridPos": {
         "h": 5,
-        "w": 6,
-        "x": 6,
+        "w": 4,
+        "x": 4,
         "y": 1
       },
       "id": 3,
@@ -272,8 +284,8 @@
       },
       "gridPos": {
         "h": 5,
-        "w": 6,
-        "x": 12,
+        "w": 4,
+        "x": 8,
         "y": 1
       },
       "id": 4,
@@ -315,6 +327,73 @@
         "type": "prometheus",
         "uid": "fg44r1a0qaqrkd"
       },
+      "description": "Altas registradas en los ultimos 30 dias.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#FF9830"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#73BF69",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 12,
+        "y": 1
+      },
+      "id": 5,
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background_gradient",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "fg44r1a0qaqrkd"
+          },
+          "editorMode": "code",
+          "expr": "sum(skillfinder_user_registrations_by_day) or on() vector(0)",
+          "instant": true,
+          "range": false,
+          "format": "time_series",
+          "refId": "A",
+          "legendFormat": " "
+        }
+      ],
+      "title": "Nuevas personas · 30 dias",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "fg44r1a0qaqrkd"
+      },
       "description": "Meta del piloto: 20 clientes.",
       "fieldConfig": {
         "defaults": {
@@ -348,11 +427,11 @@
       },
       "gridPos": {
         "h": 5,
-        "w": 6,
-        "x": 18,
+        "w": 4,
+        "x": 16,
         "y": 1
       },
-      "id": 5,
+      "id": 6,
       "options": {
         "reduceOptions": {
           "calcs": [
@@ -384,15 +463,491 @@
       "type": "gauge"
     },
     {
-      "id": 6,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "fg44r1a0qaqrkd"
+      },
+      "description": "Meta del piloto: 10 profesionales.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "percent",
+          "decimals": 1,
+          "min": 0,
+          "max": 100,
+          "noValue": "0",
+          "color": {
+            "mode": "thresholds"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#F2495C",
+                "value": null
+              },
+              {
+                "color": "#FADE2A",
+                "value": 50
+              },
+              {
+                "color": "#73BF69",
+                "value": 80
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 20,
+        "y": 1
+      },
+      "id": 7,
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "showThresholdLabels": false,
+        "showThresholdMarkers": true,
+        "sizing": "auto"
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "fg44r1a0qaqrkd"
+          },
+          "editorMode": "code",
+          "expr": "clamp_max(100 * skillfinder_users_registered{role=\"PROFESSIONAL\"} / skillfinder_user_registration_target{role=\"PROFESSIONAL\"}, 100) or on() vector(0)",
+          "instant": true,
+          "range": false,
+          "format": "time_series",
+          "refId": "A",
+          "legendFormat": " "
+        }
+      ],
+      "title": "Avance de profesionales",
+      "type": "gauge"
+    },
+    {
+      "id": 8,
       "type": "row",
-      "title": "Verificacion profesional",
+      "title": "Altas por fecha",
       "collapsed": false,
       "gridPos": {
         "h": 1,
         "w": 24,
         "x": 0,
         "y": 6
+      },
+      "panels": []
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "fg44r1a0qaqrkd"
+      },
+      "description": "Clientes y profesionales registrados por mes durante los ultimos 12 meses.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#73BF69",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 0,
+        "y": 7
+      },
+      "id": 9,
+      "options": {
+        "xField": "month",
+        "orientation": "auto",
+        "showValue": "auto",
+        "stacking": "none",
+        "groupWidth": 0.7,
+        "barWidth": 0.97,
+        "barRadius": 0,
+        "fullHighlight": false,
+        "tooltip": {
+          "mode": "single"
+        },
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "fg44r1a0qaqrkd"
+          },
+          "editorMode": "code",
+          "expr": "skillfinder_user_registrations_by_month",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "refId": "A"
+        }
+      ],
+      "title": "Altas por mes y tipo de perfil",
+      "type": "barchart",
+      "transformations": [
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "month",
+                "desc": false
+              }
+            ]
+          }
+        },
+        {
+          "id": "groupingToMatrix",
+          "options": {
+            "rowField": "month",
+            "columnField": "role",
+            "valueField": "Value"
+          }
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "fg44r1a0qaqrkd"
+      },
+      "description": "Clientes y profesionales registrados cada dia durante los ultimos 30 dias.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "min": 0,
+          "color": {
+            "mode": "palette-classic"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#73BF69",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 8,
+        "w": 12,
+        "x": 12,
+        "y": 7
+      },
+      "id": 10,
+      "options": {
+        "xField": "date",
+        "orientation": "auto",
+        "showValue": "auto",
+        "stacking": "none",
+        "groupWidth": 0.7,
+        "barWidth": 0.97,
+        "barRadius": 0,
+        "fullHighlight": false,
+        "tooltip": {
+          "mode": "single"
+        },
+        "legend": {
+          "showLegend": true,
+          "displayMode": "list",
+          "placement": "bottom",
+          "calcs": []
+        }
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "fg44r1a0qaqrkd"
+          },
+          "editorMode": "code",
+          "expr": "skillfinder_user_registrations_by_day",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "refId": "A"
+        }
+      ],
+      "title": "Altas diarias por tipo de perfil · ultimos 30 dias",
+      "type": "barchart",
+      "transformations": [
+        {
+          "id": "sortBy",
+          "options": {
+            "fields": {},
+            "sort": [
+              {
+                "field": "date",
+                "desc": false
+              }
+            ]
+          }
+        },
+        {
+          "id": "groupingToMatrix",
+          "options": {
+            "rowField": "date",
+            "columnField": "role",
+            "valueField": "Value"
+          }
+        }
+      ]
+    },
+    {
+      "id": 11,
+      "type": "row",
+      "title": "Clientes y profesionales registrados",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 15
+      },
+      "panels": []
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "fg44r1a0qaqrkd"
+      },
+      "description": "Nombre, estado y fecha/hora local de registro de cada cliente.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto",
+              "wrapText": false
+            },
+            "inspect": false,
+            "filterable": false
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 12,
+        "w": 12,
+        "x": 0,
+        "y": 16
+      },
+      "id": 12,
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "enablePagination": true,
+        "minColumnWidth": 120,
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "countRows": false,
+          "fields": ""
+        },
+        "sortBy": [
+          {
+            "displayName": "Registrado el",
+            "desc": true
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "fg44r1a0qaqrkd"
+          },
+          "editorMode": "code",
+          "expr": "skillfinder_user_directory{role=\"CLIENT\"}",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "refId": "A"
+        }
+      ],
+      "title": "Clientes registrados",
+      "type": "table",
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "instance": true,
+              "job": true,
+              "__name__": true,
+              "person_id": true,
+              "Value": true,
+              "role": true,
+              "detail": true
+            },
+            "renameByName": {
+              "registered": "Registrado el",
+              "name": "Nombre",
+              "status": "Estado"
+            },
+            "indexByName": {
+              "registered": 0,
+              "name": 1,
+              "status": 2
+            }
+          }
+        }
+      ]
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "fg44r1a0qaqrkd"
+      },
+      "description": "Nombre, negocio, especialidades, estado y fecha/hora local de registro.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto",
+              "wrapText": false
+            },
+            "inspect": false,
+            "filterable": false
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 12,
+        "w": 12,
+        "x": 12,
+        "y": 16
+      },
+      "id": 29,
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "enablePagination": true,
+        "minColumnWidth": 120,
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "countRows": false,
+          "fields": ""
+        },
+        "sortBy": [
+          {
+            "displayName": "Registrado el",
+            "desc": true
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "fg44r1a0qaqrkd"
+          },
+          "editorMode": "code",
+          "expr": "skillfinder_user_directory{role=\"PROFESSIONAL\"}",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "refId": "A"
+        }
+      ],
+      "title": "Profesionales registrados",
+      "type": "table",
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "instance": true,
+              "job": true,
+              "__name__": true,
+              "person_id": true,
+              "Value": true,
+              "role": true
+            },
+            "renameByName": {
+              "registered": "Registrado el",
+              "name": "Profesional",
+              "detail": "Negocio / especialidades",
+              "status": "Estado"
+            },
+            "indexByName": {
+              "registered": 0,
+              "name": 1,
+              "detail": 2,
+              "status": 3
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 13,
+      "type": "row",
+      "title": "Verificacion y moderacion",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 28
       },
       "panels": []
     },
@@ -424,9 +979,9 @@
         "h": 8,
         "w": 8,
         "x": 0,
-        "y": 7
+        "y": 29
       },
-      "id": 7,
+      "id": 14,
       "options": {
         "pieType": "donut",
         "displayLabels": [
@@ -511,9 +1066,9 @@
         "h": 8,
         "w": 8,
         "x": 8,
-        "y": 7
+        "y": 29
       },
-      "id": 8,
+      "id": 15,
       "options": {
         "reduceOptions": {
           "calcs": [
@@ -573,11 +1128,11 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 8,
+        "w": 4,
         "x": 16,
-        "y": 7
+        "y": 29
       },
-      "id": 9,
+      "id": 16,
       "options": {
         "reduceOptions": {
           "calcs": [
@@ -640,11 +1195,11 @@
       },
       "gridPos": {
         "h": 4,
-        "w": 8,
+        "w": 4,
         "x": 16,
-        "y": 11
+        "y": 33
       },
-      "id": 10,
+      "id": 17,
       "options": {
         "reduceOptions": {
           "calcs": [
@@ -679,7 +1234,269 @@
       "type": "stat"
     },
     {
-      "id": 11,
+      "datasource": {
+        "type": "prometheus",
+        "uid": "fg44r1a0qaqrkd"
+      },
+      "description": "Cuentas con estado BLOCKED.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#F2495C"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#73BF69",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 29
+      },
+      "id": 18,
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background_gradient",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "fg44r1a0qaqrkd"
+          },
+          "editorMode": "code",
+          "expr": "skillfinder_moderation_blocked_users or on() vector(0)",
+          "instant": true,
+          "range": false,
+          "format": "time_series",
+          "refId": "A",
+          "legendFormat": " "
+        }
+      ],
+      "title": "Usuarios bloqueados",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "fg44r1a0qaqrkd"
+      },
+      "description": "Resenas con moderacion HIDDEN.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#FF9830"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#73BF69",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 4,
+        "w": 4,
+        "x": 20,
+        "y": 33
+      },
+      "id": 19,
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background_gradient",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "fg44r1a0qaqrkd"
+          },
+          "editorMode": "code",
+          "expr": "skillfinder_moderation_hidden_reviews or on() vector(0)",
+          "instant": true,
+          "range": false,
+          "format": "time_series",
+          "refId": "A",
+          "legendFormat": " "
+        }
+      ],
+      "title": "Resenas ocultas",
+      "type": "stat"
+    },
+    {
+      "id": 20,
+      "type": "row",
+      "title": "Vehiculos registrados por propietario",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 37
+      },
+      "panels": []
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "fg44r1a0qaqrkd"
+      },
+      "description": "Propietario, vehiculo, placa, tipo, estado y kilometraje actual.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto",
+              "wrapText": false
+            },
+            "inspect": false,
+            "filterable": false
+          }
+        },
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Kilometraje"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              }
+            ]
+          }
+        ]
+      },
+      "gridPos": {
+        "h": 10,
+        "w": 24,
+        "x": 0,
+        "y": 38
+      },
+      "id": 21,
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "enablePagination": true,
+        "minColumnWidth": 110,
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "countRows": false,
+          "fields": ""
+        },
+        "sortBy": [
+          {
+            "displayName": "Propietario",
+            "desc": false
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "fg44r1a0qaqrkd"
+          },
+          "editorMode": "code",
+          "expr": "skillfinder_vehicle_directory",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "refId": "A"
+        }
+      ],
+      "title": "Quien tiene que vehiculo",
+      "type": "table",
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "instance": true,
+              "job": true,
+              "__name__": true,
+              "vehicle_id": true
+            },
+            "renameByName": {
+              "owner": "Propietario",
+              "vehicle": "Vehiculo",
+              "plate": "Placa",
+              "type": "Tipo",
+              "status": "Estado",
+              "registered": "Registrado el",
+              "Value": "Kilometraje"
+            },
+            "indexByName": {
+              "owner": 0,
+              "vehicle": 1,
+              "plate": 2,
+              "type": 3,
+              "status": 4,
+              "registered": 5,
+              "Value": 6
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 22,
       "type": "row",
       "title": "Moderacion y auditoria",
       "collapsed": false,
@@ -687,9 +1504,76 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 15
+        "y": 48
       },
       "panels": []
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "fg44r1a0qaqrkd"
+      },
+      "description": "Total de eventos registrados por auditoria.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#64B0FF"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#73BF69",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 0,
+        "y": 49
+      },
+      "id": 23,
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background_gradient",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "fg44r1a0qaqrkd"
+          },
+          "editorMode": "code",
+          "expr": "sum(skillfinder_audit_events_total) or on() vector(0)",
+          "instant": true,
+          "range": false,
+          "format": "time_series",
+          "refId": "A",
+          "legendFormat": " "
+        }
+      ],
+      "title": "Eventos auditados",
+      "type": "stat"
     },
     {
       "datasource": {
@@ -721,10 +1605,10 @@
       "gridPos": {
         "h": 5,
         "w": 6,
-        "x": 0,
-        "y": 16
+        "x": 6,
+        "y": 49
       },
-      "id": 12,
+      "id": 24,
       "options": {
         "reduceOptions": {
           "calcs": [
@@ -788,10 +1672,10 @@
       "gridPos": {
         "h": 5,
         "w": 6,
-        "x": 6,
-        "y": 16
+        "x": 12,
+        "y": 49
       },
-      "id": 13,
+      "id": 25,
       "options": {
         "reduceOptions": {
           "calcs": [
@@ -830,7 +1714,7 @@
         "type": "prometheus",
         "uid": "fg44r1a0qaqrkd"
       },
-      "description": "Total de eventos registrados por auditoria.",
+      "description": "Perfiles pendientes o que requieren correccion.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -838,7 +1722,7 @@
           "noValue": "0",
           "color": {
             "mode": "fixed",
-            "fixedColor": "#64B0FF"
+            "fixedColor": "#FADE2A"
           },
           "thresholds": {
             "mode": "absolute",
@@ -854,11 +1738,11 @@
       },
       "gridPos": {
         "h": 5,
-        "w": 12,
-        "x": 12,
-        "y": 16
+        "w": 6,
+        "x": 18,
+        "y": 49
       },
-      "id": 14,
+      "id": 26,
       "options": {
         "reduceOptions": {
           "calcs": [
@@ -881,7 +1765,7 @@
             "uid": "fg44r1a0qaqrkd"
           },
           "editorMode": "code",
-          "expr": "sum(skillfinder_audit_events_total) or on() vector(0)",
+          "expr": "sum(skillfinder_professionals_by_verification_status{status=~\"INCOMPLETE|PENDING_VERIFICATION|REQUIRES_CORRECTION\"}) or on() vector(0)",
           "instant": true,
           "range": false,
           "format": "time_series",
@@ -889,7 +1773,7 @@
           "legendFormat": " "
         }
       ],
-      "title": "Eventos auditados",
+      "title": "Perfiles por revisar",
       "type": "stat"
     },
     {
@@ -931,9 +1815,9 @@
         "h": 10,
         "w": 24,
         "x": 0,
-        "y": 21
+        "y": 54
       },
-      "id": 15,
+      "id": 27,
       "options": {
         "showHeader": true,
         "cellHeight": "sm",
@@ -1007,12 +1891,12 @@
         "overrides": []
       },
       "gridPos": {
-        "h": 4,
+        "h": 5,
         "w": 24,
         "x": 0,
-        "y": 32
+        "y": 64
       },
-      "id": 16,
+      "id": 28,
       "options": {
         "mode": "markdown",
         "code": {
@@ -1020,7 +1904,7 @@
           "showLineNumbers": false,
           "showMiniMap": false
         },
-        "content": "**Clientes y profesionales** provienen de las cuentas reales en MongoDB.\n\n**Verificacion** agrupa los perfiles profesionales por estado. Un perfil aprobado cuenta como verificado.\n\n**Moderacion** muestra cuentas bloqueadas y resenas ocultas; se actualiza cada 30 segundos."
+        "content": "**Altas:** los graficos comparan clientes y profesionales por mes y por dia.\n\n**Directorios:** las tablas muestran por separado clientes y profesionales con su nombre, perfil, estado y fecha/hora local de registro.\n\n**Vehiculos:** enlaza cada vehiculo con su propietario y kilometraje actual.\n\nTodo se calcula desde MongoDB y se refresca cada 30 segundos."
       },
       "targets": [],
       "title": "Como leer este dashboard",
@@ -1039,7 +1923,7 @@
     "list": []
   },
   "time": {
-    "from": "now-30d",
+    "from": "now-90d",
     "to": "now"
   },
   "timepicker": {},

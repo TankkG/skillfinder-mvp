@@ -369,6 +369,9 @@ export const NotificationsScreen: React.FC = () => {
     if (notification.entityType === 'BOOKING' && notification.entityId) {
       navigation.navigate('BookingDetail', { id: notification.entityId });
     }
+    if (notification.entityType === 'VEHICLE' && notification.entityId) {
+      navigation.navigate('VehicleHistory', { id: notification.entityId });
+    }
   };
 
   return (

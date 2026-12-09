@@ -12,6 +12,7 @@ import {
   AIMessage,
   Booking,
   BookingSlotLock,
+  DemandObservation,
   MaintenanceRecommendation,
   MaintenanceRecord,
   ProfessionalProfile,
@@ -37,6 +38,7 @@ export const startTestDatabase = async (): Promise<void> => {
   await Promise.all([
     Booking.init(),
     BookingSlotLock.init(),
+    DemandObservation.init(),
     User.init(),
     Review.init(),
     Service.init(),

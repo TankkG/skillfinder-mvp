@@ -20,10 +20,10 @@ import {
   updateMileage,
 } from './garage';
 import {
-  confirmProfessionalProposal,
   createOwnerRecord,
   createProfessionalProposal,
   dismissRecommendation,
+  listMaintenanceRecords,
   rejectProfessionalProposal,
 } from './maintenance';
 import {
@@ -422,7 +422,7 @@ describe('garaje digital, asistente y verificacion', () => {
     );
   });
 
-  it('un profesional propone y el dueno confirma el mantenimiento', async () => {
+  it('un profesional registra el mantenimiento y queda en el historial del cliente', async () => {
     const owner = await createClient('Dueno');
     const { user: professional } = await createProfessional();
     const service = await createService(String(professional._id), 60);
@@ -456,7 +456,7 @@ describe('garaje digital, asistente y verificacion', () => {
     } as never;
     await booking.save();
 
-    const proposal = await createProfessionalProposal({
+    const result = await createProfessionalProposal({
       professionalId: String(professional._id),
       professionalName: professional.name,
       bookingId: String(booking._id),
@@ -465,26 +465,25 @@ describe('garaje digital, asistente y verificacion', () => {
         description: 'Cambio de pastillas delanteras',
         performedAt: today(),
         mileageAtService: 46000,
+        products: [{ name: 'Pastillas ceramicas', brand: 'Brembo' }],
+        parts: [{ name: 'Disco delantero', brand: 'OEM' }],
         nextIntervalKm: 30000,
+        nextIntervalMonths: 12,
       },
     });
-    expect(proposal.status).toBe(
-      MAINTENANCE_STATUSES.PENDING_OWNER_CONFIRMATION,
-    );
-    expect(
-      await MaintenanceRecord.countDocuments({
-        vehicleId: vehicle._id,
-        status: MAINTENANCE_STATUSES.CONFIRMED,
-      }),
-    ).toBe(0);
+    expect(result.record.status).toBe(MAINTENANCE_STATUSES.CONFIRMED);
+    expect(result.recommendation?.targetMileage).toBe(76000);
+    expect(result.recommendation?.targetDate).toBeTruthy();
 
-    const confirmed = await confirmProfessionalProposal(
-      String(owner._id),
-      String(proposal._id),
+    const history = await listMaintenanceRecords(String(vehicle._id));
+    const saved = history.find(
+      (record) => String(record._id) === String(result.record._id),
     );
-    expect(confirmed.record.status).toBe(MAINTENANCE_STATUSES.CONFIRMED);
-    expect(confirmed.record.confirmedByOwnerAt).toBeTruthy();
-    expect(confirmed.recommendation?.targetMileage).toBe(76000);
+    expect(saved?.createdByName).toBe(professional.name);
+    expect(saved?.products[0]?.name).toBe('Pastillas ceramicas');
+    expect(saved?.parts[0]?.name).toBe('Disco delantero');
+    expect(saved?.nextIntervalKm).toBe(30000);
+    expect(saved?.nextIntervalMonths).toBe(12);
 
     const updatedVehicle = await loadOwnedVehicle(
       String(owner._id),
@@ -493,7 +492,7 @@ describe('garaje digital, asistente y verificacion', () => {
     expect(updatedVehicle.currentMileage).toBe(46000);
   });
 
-  it('el dueno puede rechazar una propuesta sin que se guarde', async () => {
+  it('el dueno puede rechazar una propuesta pendiente heredada', async () => {
     const owner = await createClient('Dueno');
     const { user: professional } = await createProfessional();
     const service = await createService(String(professional._id), 60);
@@ -518,21 +517,22 @@ describe('garaje digital, asistente y verificacion', () => {
     } as never;
     await booking.save();
 
-    const proposal = await createProfessionalProposal({
-      professionalId: String(professional._id),
-      professionalName: professional.name,
-      bookingId: String(booking._id),
-      payload: {
-        type: 'tires',
-        description: 'Rotacion de neumaticos',
-        performedAt: today(),
-        mileageAtService: 45000,
-      },
+    const legacy = await MaintenanceRecord.create({
+      vehicleId: vehicle._id,
+      createdBy: professional._id,
+      createdByName: professional.name,
+      professionalId: professional._id,
+      bookingId: booking._id,
+      type: 'tires',
+      description: 'Rotacion de neumaticos heredada',
+      performedAt: new Date(today()),
+      mileageAtService: 45000,
+      status: MAINTENANCE_STATUSES.PENDING_OWNER_CONFIRMATION,
     });
 
     const rejected = await rejectProfessionalProposal(
       String(owner._id),
-      String(proposal._id),
+      String(legacy._id),
       'No corresponde',
     );
     expect(rejected.status).toBe(MAINTENANCE_STATUSES.REJECTED);

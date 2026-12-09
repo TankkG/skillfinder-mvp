@@ -14,8 +14,10 @@ import { env } from '../config/env';
 import {
   Booking,
   AuditLog,
+  BookingMessage,
   BookingSlotLock,
   ContentEntry,
+  DemandObservation,
   ProfessionalProfile,
   Review,
   Service,
@@ -31,6 +33,7 @@ import {
   recalculateProfessionalRating,
 } from '../services/reviews';
 import { contentFallbacks } from '../services/content';
+import { loadDemoDemandSeries } from '../services/demandForecast';
 
 const PILOT_POLYGON = {
   type: 'Polygon' as const,
@@ -527,6 +530,61 @@ const main = async () => {
       console.log('Reserva completada y resenas bidireccionales creadas.');
     }
 
+    // Cotizaciones de ejemplo para que los paneles historicos del dashboard
+    // de mantenimientos tengan datos reales que mostrar.
+    const quoteSeeds = [
+      {
+        description: 'Cambio de pastillas de freno delanteras',
+        amount: 280,
+        status: 'accepted' as const,
+        daysAgo: 6,
+      },
+      {
+        description: 'Limpieza de inyectores y cambio de filtro de combustible',
+        amount: 460,
+        status: 'pending' as const,
+        daysAgo: 4,
+      },
+      {
+        description: 'Alineacion y balanceo de las cuatro ruedas',
+        amount: 180,
+        status: 'rejected' as const,
+        daysAgo: 3,
+      },
+    ];
+    for (const quoteSeed of quoteSeeds) {
+      const existingQuote = await BookingMessage.findOne({
+        bookingId: completed._id,
+        'quote.description': quoteSeed.description,
+      });
+      if (existingQuote) continue;
+      const sentAt = DateTime.now()
+        .setZone(env.DEFAULT_TIMEZONE)
+        .minus({ days: quoteSeed.daysAgo })
+        .toJSDate();
+      await BookingMessage.create({
+        bookingId: completed._id,
+        senderId: mechanic._id,
+        senderName: 'Taller Mecanico El Motor',
+        senderRole: ROLES.PROFESSIONAL,
+        kind: 'quote',
+        message: quoteSeed.description,
+        quote: {
+          description: quoteSeed.description,
+          amount: quoteSeed.amount,
+          currency: 'BOB',
+          status: quoteSeed.status,
+          respondedAt:
+            quoteSeed.status === 'pending' ? null : new Date(),
+          respondedByName:
+            quoteSeed.status === 'pending' ? null : client.name,
+          responseNote: null,
+        },
+        createdAt: sentAt,
+        updatedAt: sentAt,
+      });
+    }
+
     const upcomingStart = DateTime.now()
       .setZone(env.DEFAULT_TIMEZONE)
       .plus({ days: 2 })
@@ -704,6 +762,15 @@ const main = async () => {
   }
   for (const reportCustomer of reportCustomers) {
     await recalculateCustomerRating(reportCustomer.id);
+  }
+
+  // Serie mensual de demostracion para el modulo de regresion lineal del panel
+  // administrativo. Se marca como DEMO y solo se carga si no existe historial.
+  if ((await DemandObservation.countDocuments()) === 0) {
+    const demo = await loadDemoDemandSeries(12);
+    console.log(
+      `Serie de demanda de demostracion cargada (${demo.from} a ${demo.to}).`,
+    );
   }
 
   console.log('\nDatos de acceso:');

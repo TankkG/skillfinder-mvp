@@ -28,8 +28,8 @@
       "keepTime": true,
       "tags": [],
       "targetBlank": false,
-      "title": "Usuarios",
-      "tooltip": "Ir a Usuarios",
+      "title": "Personas",
+      "tooltip": "Ir a Personas",
       "type": "link",
       "url": "/d/skillfinder-usuarios"
     },
@@ -44,6 +44,18 @@
       "tooltip": "Ir a Reservas",
       "type": "link",
       "url": "/d/skillfinder-reservas"
+    },
+    {
+      "asDropdown": false,
+      "icon": "external link",
+      "includeVars": false,
+      "keepTime": true,
+      "tags": [],
+      "targetBlank": false,
+      "title": "Mantenimientos",
+      "tooltip": "Ir a Mantenimientos",
+      "type": "link",
+      "url": "/d/skillfinder-mantenimientos"
     },
     {
       "asDropdown": false,
@@ -138,7 +150,7 @@
       },
       "gridPos": {
         "h": 5,
-        "w": 6,
+        "w": 4,
         "x": 0,
         "y": 1
       },
@@ -205,8 +217,8 @@
       },
       "gridPos": {
         "h": 5,
-        "w": 6,
-        "x": 6,
+        "w": 4,
+        "x": 4,
         "y": 1
       },
       "id": 3,
@@ -272,8 +284,8 @@
       },
       "gridPos": {
         "h": 5,
-        "w": 6,
-        "x": 12,
+        "w": 4,
+        "x": 8,
         "y": 1
       },
       "id": 4,
@@ -339,8 +351,8 @@
       },
       "gridPos": {
         "h": 5,
-        "w": 6,
-        "x": 18,
+        "w": 4,
+        "x": 12,
         "y": 1
       },
       "id": 5,
@@ -375,6 +387,140 @@
         }
       ],
       "title": "Servicios completados",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "fg44r1a0qaqrkd"
+      },
+      "description": "Altas de clientes y profesionales en los ultimos 30 dias.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#FF9830"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#73BF69",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 16,
+        "y": 1
+      },
+      "id": 100,
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background_gradient",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "fg44r1a0qaqrkd"
+          },
+          "editorMode": "code",
+          "expr": "sum(skillfinder_user_registrations_by_day) or on() vector(0)",
+          "instant": true,
+          "range": false,
+          "format": "time_series",
+          "refId": "A",
+          "legendFormat": " "
+        }
+      ],
+      "title": "Nuevas personas · 30 dias",
+      "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "fg44r1a0qaqrkd"
+      },
+      "description": "Reservas con fecha de servicio en los ultimos 30 dias.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#FADE2A"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#73BF69",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 4,
+        "x": 20,
+        "y": 1
+      },
+      "id": 101,
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background_gradient",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "fg44r1a0qaqrkd"
+          },
+          "editorMode": "code",
+          "expr": "sum(skillfinder_bookings_by_day) or on() vector(0)",
+          "instant": true,
+          "range": false,
+          "format": "time_series",
+          "refId": "A",
+          "legendFormat": " "
+        }
+      ],
+      "title": "Reservas · 30 dias",
       "type": "stat"
     },
     {
@@ -428,7 +574,7 @@
       },
       "gridPos": {
         "h": 5,
-        "w": 8,
+        "w": 6,
         "x": 0,
         "y": 7
       },
@@ -501,8 +647,8 @@
       },
       "gridPos": {
         "h": 5,
-        "w": 8,
-        "x": 8,
+        "w": 6,
+        "x": 6,
         "y": 7
       },
       "id": 8,
@@ -574,8 +720,8 @@
       },
       "gridPos": {
         "h": 5,
-        "w": 8,
-        "x": 16,
+        "w": 6,
+        "x": 12,
         "y": 7
       },
       "id": 9,
@@ -610,9 +756,76 @@
       "type": "gauge"
     },
     {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "fg44r1a0qaqrkd"
+      },
+      "description": "Promedio de resenas ligadas a servicios completados.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "none",
+          "decimals": 1,
+          "noValue": "0",
+          "color": {
+            "mode": "fixed",
+            "fixedColor": "#FF9830"
+          },
+          "thresholds": {
+            "mode": "absolute",
+            "steps": [
+              {
+                "color": "#73BF69",
+                "value": null
+              }
+            ]
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 6,
+        "x": 18,
+        "y": 7
+      },
+      "id": 102,
+      "options": {
+        "reduceOptions": {
+          "calcs": [
+            "lastNotNull"
+          ],
+          "fields": "",
+          "values": false
+        },
+        "colorMode": "background_gradient",
+        "graphMode": "none",
+        "justifyMode": "center",
+        "orientation": "auto",
+        "textMode": "auto",
+        "wideLayout": true
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "fg44r1a0qaqrkd"
+          },
+          "editorMode": "code",
+          "expr": "skillfinder_post_service_feedback_average or on() vector(0)",
+          "instant": true,
+          "range": false,
+          "format": "time_series",
+          "refId": "A",
+          "legendFormat": " "
+        }
+      ],
+      "title": "Satisfaccion post-servicio",
+      "type": "stat"
+    },
+    {
       "id": 10,
       "type": "row",
-      "title": "Actividad de reservas",
+      "title": "Actividad por fecha",
       "collapsed": false,
       "gridPos": {
         "h": 1,
@@ -627,7 +840,7 @@
         "type": "prometheus",
         "uid": "fg44r1a0qaqrkd"
       },
-      "description": "Ultimas cinco semanas calendario.",
+      "description": "Personas que se registraron en cada mes de los ultimos 12 meses.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
@@ -686,15 +899,15 @@
             "uid": "fg44r1a0qaqrkd"
           },
           "editorMode": "code",
-          "expr": "skillfinder_bookings_created_by_week",
+          "expr": "skillfinder_user_registrations_by_month",
           "instant": true,
           "range": false,
           "format": "time_series",
           "refId": "A",
-          "legendFormat": "{{week}}"
+          "legendFormat": "{{month}} · {{role}}"
         }
       ],
-      "title": "Reservas creadas por semana",
+      "title": "Altas por mes y rol",
       "type": "bargauge"
     },
     {
@@ -702,24 +915,35 @@
         "type": "prometheus",
         "uid": "fg44r1a0qaqrkd"
       },
-      "description": "Distribucion actual de todas las reservas.",
+      "description": "Cantidad de reservas por fecha de servicio y estado.",
       "fieldConfig": {
         "defaults": {
           "unit": "short",
           "decimals": 0,
-          "noValue": "0",
-          "color": {
-            "mode": "palette-classic"
-          },
           "custom": {
-            "hideFrom": {
-              "legend": false,
-              "viz": false,
-              "tooltip": false
-            }
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto",
+              "wrapText": false
+            },
+            "inspect": false,
+            "filterable": false
           }
         },
-        "overrides": []
+        "overrides": [
+          {
+            "matcher": {
+              "id": "byName",
+              "options": "Reservas"
+            },
+            "properties": [
+              {
+                "id": "unit",
+                "value": "short"
+              }
+            ]
+          }
+        ]
       },
       "gridPos": {
         "h": 8,
@@ -729,30 +953,24 @@
       },
       "id": 12,
       "options": {
-        "pieType": "donut",
-        "displayLabels": [
-          "percent"
-        ],
-        "legend": {
-          "displayMode": "table",
-          "placement": "right",
-          "showLegend": true,
-          "values": [
-            "value",
-            "percent"
-          ]
-        },
-        "tooltip": {
-          "mode": "single",
-          "sort": "none"
-        },
-        "reduceOptions": {
-          "calcs": [
-            "lastNotNull"
+        "showHeader": true,
+        "cellHeight": "sm",
+        "enablePagination": true,
+        "minColumnWidth": 100,
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
           ],
-          "fields": "",
-          "values": false
-        }
+          "countRows": false,
+          "fields": ""
+        },
+        "sortBy": [
+          {
+            "displayName": "Fecha",
+            "desc": true
+          }
+        ]
       },
       "targets": [
         {
@@ -761,19 +979,160 @@
             "uid": "fg44r1a0qaqrkd"
           },
           "editorMode": "code",
-          "expr": "sum by (status) (skillfinder_bookings_by_status) or on() vector(0)",
+          "expr": "skillfinder_bookings_by_day",
           "instant": true,
           "range": false,
-          "format": "time_series",
-          "refId": "A",
-          "legendFormat": "{{status}}"
+          "format": "table",
+          "refId": "A"
         }
       ],
-      "title": "Reservas por estado",
-      "type": "piechart"
+      "title": "Reservas por dia · ultimos 30 dias",
+      "type": "table",
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "instance": true,
+              "job": true,
+              "__name__": true
+            },
+            "renameByName": {
+              "date": "Fecha",
+              "status": "Estado",
+              "Value": "Reservas"
+            },
+            "indexByName": {
+              "date": 0,
+              "status": 1,
+              "Value": 2
+            }
+          }
+        }
+      ]
     },
     {
       "id": 13,
+      "type": "row",
+      "title": "Quien hizo que: servicios registrados",
+      "collapsed": false,
+      "gridPos": {
+        "h": 1,
+        "w": 24,
+        "x": 0,
+        "y": 21
+      },
+      "panels": []
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "fg44r1a0qaqrkd"
+      },
+      "description": "Fecha del servicio, cliente, profesional, vehiculo y estado. Datos reales de MongoDB.",
+      "fieldConfig": {
+        "defaults": {
+          "unit": "short",
+          "decimals": 0,
+          "custom": {
+            "align": "auto",
+            "cellOptions": {
+              "type": "auto",
+              "wrapText": false
+            },
+            "inspect": false,
+            "filterable": false
+          }
+        },
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 12,
+        "w": 24,
+        "x": 0,
+        "y": 22
+      },
+      "id": 14,
+      "options": {
+        "showHeader": true,
+        "cellHeight": "sm",
+        "enablePagination": true,
+        "minColumnWidth": 110,
+        "footer": {
+          "show": false,
+          "reducer": [
+            "sum"
+          ],
+          "countRows": false,
+          "fields": ""
+        },
+        "sortBy": [
+          {
+            "displayName": "Fecha del servicio",
+            "desc": true
+          }
+        ]
+      },
+      "targets": [
+        {
+          "datasource": {
+            "type": "prometheus",
+            "uid": "fg44r1a0qaqrkd"
+          },
+          "editorMode": "code",
+          "expr": "skillfinder_booking_history",
+          "instant": true,
+          "range": false,
+          "format": "table",
+          "refId": "A"
+        }
+      ],
+      "title": "Ultimos servicios por persona",
+      "type": "table",
+      "transformations": [
+        {
+          "id": "merge",
+          "options": {}
+        },
+        {
+          "id": "organize",
+          "options": {
+            "excludeByName": {
+              "Time": true,
+              "instance": true,
+              "job": true,
+              "__name__": true,
+              "booking_id": true,
+              "created": true,
+              "Value": true
+            },
+            "renameByName": {
+              "scheduled": "Fecha del servicio",
+              "service": "Servicio",
+              "customer": "Cliente",
+              "professional": "Profesional",
+              "vehicle": "Vehiculo",
+              "status": "Estado"
+            },
+            "indexByName": {
+              "scheduled": 0,
+              "service": 1,
+              "customer": 2,
+              "professional": 3,
+              "vehicle": 4,
+              "status": 5
+            }
+          }
+        }
+      ]
+    },
+    {
+      "id": 15,
       "type": "row",
       "title": "Calidad y confianza",
       "collapsed": false,
@@ -781,7 +1140,7 @@
         "h": 1,
         "w": 24,
         "x": 0,
-        "y": 21
+        "y": 34
       },
       "panels": []
     },
@@ -816,9 +1175,9 @@
         "h": 5,
         "w": 6,
         "x": 0,
-        "y": 22
+        "y": 35
       },
-      "id": 14,
+      "id": 16,
       "options": {
         "reduceOptions": {
           "calcs": [
@@ -883,9 +1242,9 @@
         "h": 5,
         "w": 6,
         "x": 6,
-        "y": 22
+        "y": 35
       },
-      "id": 15,
+      "id": 17,
       "options": {
         "reduceOptions": {
           "calcs": [
@@ -959,9 +1318,9 @@
         "h": 5,
         "w": 6,
         "x": 12,
-        "y": 22
+        "y": 35
       },
-      "id": 16,
+      "id": 18,
       "options": {
         "reduceOptions": {
           "calcs": [
@@ -997,15 +1356,15 @@
         "type": "prometheus",
         "uid": "fg44r1a0qaqrkd"
       },
-      "description": "Promedio de resenas ligadas a servicios completados.",
+      "description": "Mantenimientos guardados en el historial de los clientes.",
       "fieldConfig": {
         "defaults": {
-          "unit": "none",
-          "decimals": 1,
+          "unit": "short",
+          "decimals": 0,
           "noValue": "0",
           "color": {
             "mode": "fixed",
-            "fixedColor": "#FF9830"
+            "fixedColor": "#B877D9"
           },
           "thresholds": {
             "mode": "absolute",
@@ -1023,9 +1382,9 @@
         "h": 5,
         "w": 6,
         "x": 18,
-        "y": 22
+        "y": 35
       },
-      "id": 17,
+      "id": 19,
       "options": {
         "reduceOptions": {
           "calcs": [
@@ -1048,7 +1407,7 @@
             "uid": "fg44r1a0qaqrkd"
           },
           "editorMode": "code",
-          "expr": "skillfinder_post_service_feedback_average or on() vector(0)",
+          "expr": "count(skillfinder_maintenance_history) or on() vector(0)",
           "instant": true,
           "range": false,
           "format": "time_series",
@@ -1056,8 +1415,38 @@
           "legendFormat": " "
         }
       ],
-      "title": "Satisfaccion post-servicio",
+      "title": "Mantenimientos registrados",
       "type": "stat"
+    },
+    {
+      "datasource": {
+        "type": "prometheus",
+        "uid": "fg44r1a0qaqrkd"
+      },
+      "description": "",
+      "fieldConfig": {
+        "defaults": {},
+        "overrides": []
+      },
+      "gridPos": {
+        "h": 5,
+        "w": 24,
+        "x": 0,
+        "y": 40
+      },
+      "id": 20,
+      "options": {
+        "mode": "markdown",
+        "code": {
+          "language": "plaintext",
+          "showLineNumbers": false,
+          "showMiniMap": false
+        },
+        "content": "**Indicadores:** salen de MongoDB y se refrescan cada 30 segundos.\n\n**Actividad por fecha:** las altas se agrupan por mes y las reservas por dia. Los paneles por fecha usan los ultimos 12 meses o 30 dias que indica cada titulo.\n\n**Quien hizo que:** la tabla final muestra el servicio, la fecha, el cliente, el profesional y el vehiculo. No es un conteo: es el registro real de cada persona."
+      },
+      "targets": [],
+      "title": "Como leer este resumen",
+      "type": "text"
     }
   ],
   "refresh": "30s",
@@ -1072,7 +1461,7 @@
     "list": []
   },
   "time": {
-    "from": "now-30d",
+    "from": "now-90d",
     "to": "now"
   },
   "timepicker": {},

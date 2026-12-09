@@ -44,6 +44,26 @@ export const sendBookingMessageSchema = z.object({
   message: z.string().trim().min(1, 'Escribe un mensaje.').max(1000),
 });
 
+export const createBookingQuoteSchema = z.object({
+  description: z
+    .string()
+    .trim()
+    .min(3, 'Describe el servicio adicional.')
+    .max(500),
+  amount: z.coerce
+    .number()
+    .finite('El precio no es valido.')
+    .positive('El precio debe ser mayor a cero.')
+    .max(1000000, 'El precio es demasiado alto.'),
+  currency: z.string().trim().min(1).max(8).optional().default('BOB'),
+  message: z.string().trim().max(500).optional().default(''),
+});
+
+export const respondBookingQuoteSchema = z.object({
+  decision: z.enum(['accepted', 'rejected']),
+  note: z.string().trim().max(500).optional().default(''),
+});
+
 export const listBookingsQuerySchema = paginationSchema.extend({
   status: z
     .enum([
@@ -62,6 +82,11 @@ export const listBookingsQuerySchema = paginationSchema.extend({
 });
 
 export const bookingIdParamsSchema = z.object({ id: objectId });
+
+export const bookingQuoteParamsSchema = z.object({
+  id: objectId,
+  messageId: objectId,
+});
 
 export const idempotencyKeyFrom = (header?: string): string | undefined =>
   header && header.trim().length >= 8 && header.length <= 120
